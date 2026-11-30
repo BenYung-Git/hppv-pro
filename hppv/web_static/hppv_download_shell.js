@@ -341,9 +341,9 @@
           "：" +
           (ing.updated || 0) +
           "\n" +
-          (MSG.ingestDailyDeleted || "") +
+          (MSG.ingestDailyUpdated || MSG.ingestDailyDeleted || "") +
           "：" +
-          (ing.daily_deleted || 0) +
+          (ing.daily_updated || 0) +
           "\n" +
           (MSG.ingestHtApplied || "") +
           "：" +

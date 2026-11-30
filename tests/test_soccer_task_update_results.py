@@ -1,4 +1,4 @@
-"""update_results: history upsert, daily delete+tombstone, scheduler settings."""
+"""update_results: history upsert, daily retain+update, scheduler settings."""
 
 from __future__ import annotations
 
@@ -123,7 +123,7 @@ def test_results_default_disabled(soccer_db: Path) -> None:
     assert state.next_run_at is None
 
 
-def test_ft_writes_history_deletes_daily_and_tombstone(soccer_db: Path) -> None:
+def test_ft_writes_history_and_updates_daily(soccer_db: Path) -> None:
     _insert_daily(soccer_db, "50001")
     resp = _envelope([_official_item("50001")])
     ing = ingest_official_results_to_history(
@@ -132,12 +132,26 @@ def test_ft_writes_history_deletes_daily_and_tombstone(soccer_db: Path) -> None:
         variables={"startIndex": 0, "endIndex": 0},
     )
     assert ing.code == "success"
-    assert ing.daily_deleted == 1
+    assert ing.daily_updated == 1
+    assert ing.daily_deleted == 0
     assert ing.inserted == 1
     with get_connection(soccer_db) as conn:
         assert (
-            conn.execute("SELECT COUNT(*) FROM soccer_daily").fetchone()[0] == 0
+            conn.execute(
+                "SELECT COUNT(*) FROM soccer_daily WHERE match_id='50001'"
+            ).fetchone()[0]
+            == 1
         )
+        daily = conn.execute(
+            "SELECT score_ft_home, score_ft_away, score_ht_home, "
+            "half_time_result, final_result FROM soccer_daily WHERE match_id=?",
+            ("50001",),
+        ).fetchone()
+        assert daily["score_ft_home"] == 2
+        assert daily["score_ft_away"] == 1
+        assert daily["score_ht_home"] == 0
+        assert daily["half_time_result"] == "0 : 0"
+        assert daily["final_result"] == "2 : 1"
         row = conn.execute(
             f"SELECT * FROM {FOOTYLOGIC_MATCHES_TABLE} WHERE source_key=?",
             ("hkjc|50001",),
@@ -152,14 +166,16 @@ def test_ft_writes_history_deletes_daily_and_tombstone(soccer_db: Path) -> None:
         assert row["competition_id"] == "EPL"
         assert row["season_id"] is None
         assert row["month"] == "2026-11"
-        tomb = conn.execute(
-            f"SELECT reason FROM {SOCCER_DAILY_REMOVED_TABLE} WHERE match_id=?",
-            ("50001",),
-        ).fetchone()
-        assert tomb["reason"] == "official_ft_to_history"
+        assert (
+            conn.execute(
+                f"SELECT COUNT(*) FROM {SOCCER_DAILY_REMOVED_TABLE} WHERE match_id=?",
+                ("50001",),
+            ).fetchone()[0]
+            == 0
+        )
 
 
-def test_inplay_matchended_with_ft_writes_and_deletes(soccer_db: Path) -> None:
+def test_inplay_matchended_with_ft_writes_and_keeps_daily(soccer_db: Path) -> None:
     """Source status is not a gate; confirmed FT in matchResults is enough."""
     _insert_daily(soccer_db, "50079638")
     resp = _envelope(
@@ -179,14 +195,14 @@ def test_inplay_matchended_with_ft_writes_and_deletes(soccer_db: Path) -> None:
         variables={"startIndex": 0, "endIndex": 0},
     )
     assert ing.code == "success"
-    assert ing.daily_deleted == 1
+    assert ing.daily_updated == 1
     assert ing.skipped_status == 0
     with get_connection(soccer_db) as conn:
         assert (
             conn.execute(
                 "SELECT COUNT(*) FROM soccer_daily WHERE match_id='50079638'"
             ).fetchone()[0]
-            == 0
+            == 1
         )
         row = conn.execute(
             f"SELECT score_ft_home, score_ft_away, hkjc_front_end_id "
@@ -198,7 +214,7 @@ def test_inplay_matchended_with_ft_writes_and_deletes(soccer_db: Path) -> None:
         assert row["hkjc_front_end_id"] == "FB8335"
 
 
-def test_matchvoided_empty_results_writes_history_and_deletes_daily(
+def test_matchvoided_empty_results_writes_history_and_updates_daily(
     soccer_db: Path,
 ) -> None:
     _insert_daily(soccer_db, "50080133", match_date="2026-11-12")
@@ -228,15 +244,17 @@ def test_matchvoided_empty_results_writes_history_and_deletes_daily(
     )
     assert ing.code == "success"
     assert ing.inserted == 1
-    assert ing.daily_deleted == 1
+    assert ing.daily_updated == 1
     assert "void_applied=1" in ing.detail
     with get_connection(soccer_db) as conn:
-        assert (
-            conn.execute(
-                "SELECT COUNT(*) FROM soccer_daily WHERE match_id='50080133'"
-            ).fetchone()[0]
-            == 0
-        )
+        daily = conn.execute(
+            "SELECT final_result, half_time_result, score_ft_home "
+            "FROM soccer_daily WHERE match_id=?",
+            ("50080133",),
+        ).fetchone()
+        assert daily["final_result"] == "失效"
+        assert daily["half_time_result"] == "失效"
+        assert daily["score_ft_home"] is None
         row = conn.execute(
             f"SELECT * FROM {FOOTYLOGIC_MATCHES_TABLE} WHERE source_key=?",
             ("hkjc|50080133",),
@@ -250,11 +268,13 @@ def test_matchvoided_empty_results_writes_history_and_deletes_daily(
         assert row["score_ht_home"] is None
         assert row["score_ht_away"] is None
         assert row["hkjc_front_end_id"] == "FB8688"
-        tomb = conn.execute(
-            f"SELECT reason FROM {SOCCER_DAILY_REMOVED_TABLE} WHERE match_id=?",
-            ("50080133",),
-        ).fetchone()
-        assert tomb["reason"] == "official_void_to_history"
+        assert (
+            conn.execute(
+                f"SELECT COUNT(*) FROM {SOCCER_DAILY_REMOVED_TABLE} WHERE match_id=?",
+                ("50080133",),
+            ).fetchone()[0]
+            == 0
+        )
 
 
 def test_matchvoided_payload_all_without_daily(soccer_db: Path) -> None:
@@ -273,7 +293,7 @@ def test_matchvoided_payload_all_without_daily(soccer_db: Path) -> None:
     )
     assert ing.code == "success"
     assert ing.inserted == 1
-    assert ing.daily_deleted == 0
+    assert ing.daily_updated == 0
     with get_connection(soccer_db) as conn:
         assert conn.execute("SELECT COUNT(*) FROM soccer_daily").fetchone()[0] == 0
         row = conn.execute(
@@ -302,7 +322,7 @@ def test_matchvoided_clears_prior_scores_and_idempotent(soccer_db: Path) -> None
     )
     assert first.code == "success"
     assert first.updated == 1
-    assert first.daily_deleted == 0
+    assert first.daily_updated == 1
     second = ingest_official_results_to_history(
         soccer_db,
         _envelope([void_item]),
@@ -312,7 +332,7 @@ def test_matchvoided_clears_prior_scores_and_idempotent(soccer_db: Path) -> None
     assert second.code == "success"
     assert second.updated == 1
     assert second.inserted == 0
-    assert second.daily_deleted == 0
+    assert second.daily_updated == 1
     with get_connection(soccer_db) as conn:
         assert (
             conn.execute(
@@ -330,6 +350,11 @@ def test_matchvoided_clears_prior_scores_and_idempotent(soccer_db: Path) -> None
         assert row["score_ht_home"] is None
         assert row["has_score"] == 0
         assert row["result_confirm_status"] == "hkjc_match_voided"
+        daily = conn.execute(
+            "SELECT final_result FROM soccer_daily WHERE match_id=?",
+            ("50099",),
+        ).fetchone()
+        assert daily["final_result"] == "失效"
 
 
 def test_empty_results_without_matchvoided_still_skipped(soccer_db: Path) -> None:
@@ -342,7 +367,7 @@ def test_empty_results_without_matchvoided_still_skipped(soccer_db: Path) -> Non
     )
     assert ing.code.startswith("skipped")
     assert ing.skipped_unconfirmed == 1
-    assert ing.daily_deleted == 0
+    assert ing.daily_updated == 0
     with get_connection(soccer_db) as conn:
         assert (
             conn.execute(
@@ -361,7 +386,7 @@ def test_ht_only_keeps_daily(soccer_db: Path) -> None:
         variables={"startIndex": 0, "endIndex": 0},
     )
     assert ing.code.startswith("skipped")
-    assert ing.daily_deleted == 0
+    assert ing.daily_updated == 0
     with get_connection(soccer_db) as conn:
         assert (
             conn.execute(
@@ -386,7 +411,7 @@ def test_missing_kickoff_keeps_daily(soccer_db: Path) -> None:
         variables={"startIndex": 0, "endIndex": 0},
     )
     assert ing.skipped_no_kickoff == 1
-    assert ing.daily_deleted == 0
+    assert ing.daily_updated == 0
     with get_connection(soccer_db) as conn:
         assert (
             conn.execute(
@@ -402,9 +427,6 @@ def test_reupdate_does_not_clear_existing_scores(soccer_db: Path) -> None:
     ingest_official_results_to_history(
         soccer_db, first, variables={"startIndex": 0, "endIndex": 0}
     )
-    # Put back into daily to allow second processing path via only_daily override,
-    # and call upsert path by re-inserting daily + second ingest with HT missing.
-    _insert_daily(soccer_db, "50004")
     second = _envelope(
         [_official_item("50004", ht=None, ft=(3, 1), front_end=None)]
     )
@@ -413,6 +435,7 @@ def test_reupdate_does_not_clear_existing_scores(soccer_db: Path) -> None:
     )
     assert ing.code == "success"
     assert ing.updated == 1
+    assert ing.daily_updated == 1
     with get_connection(soccer_db) as conn:
         row = conn.execute(
             f"SELECT score_ht_home, score_ht_away, score_ft_home, score_ft_away, "
@@ -426,15 +449,28 @@ def test_reupdate_does_not_clear_existing_scores(soccer_db: Path) -> None:
         assert row["score_ht_away"] == 0
         # frontEndId missing must not clear prior value.
         assert row["hkjc_front_end_id"] == "FB9001"
+        daily = conn.execute(
+            "SELECT half_time_result, final_result, score_ft_home "
+            "FROM soccer_daily WHERE match_id=?",
+            ("50004",),
+        ).fetchone()
+        assert daily["half_time_result"] == "1 : 0"
+        assert daily["final_result"] == "3 : 1"
+        assert daily["score_ft_home"] == 3
 
 
-def test_tombstone_blocks_update_matches_reinsert(soccer_db: Path) -> None:
-    _insert_daily(soccer_db, "50005")
-    ingest_official_results_to_history(
-        soccer_db,
-        _envelope([_official_item("50005")]),
-        variables={"startIndex": 0, "endIndex": 0},
-    )
+def test_existing_tombstone_still_blocks_update_matches_reinsert(soccer_db: Path) -> None:
+    """Historical tombstones remain skip-gates; new FT path no longer writes them."""
+    with get_connection(soccer_db) as conn:
+        conn.execute(
+            f"""
+            INSERT INTO {SOCCER_DAILY_REMOVED_TABLE}
+                (match_id, removed_at, reason)
+            VALUES (?, ?, ?)
+            """,
+            ("50005", "t", "official_ft_to_history"),
+        )
+        conn.commit()
     payload = {
         "data": {
             "matches": [
@@ -490,7 +526,7 @@ def test_payload_all_upserts_not_in_daily(soccer_db: Path) -> None:
     )
     assert ing.code == "success"
     assert ing.inserted == 1
-    assert ing.daily_deleted == 0
+    assert ing.daily_updated == 0
     assert ing.skipped_not_in_daily == 0
     with get_connection(soccer_db) as conn:
         assert (
@@ -526,14 +562,16 @@ def test_daily_only_still_skips_not_in_daily(soccer_db: Path) -> None:
         )
 
 
-def test_tombstone_does_not_block_manual_history_fix(soccer_db: Path) -> None:
+def test_manual_history_update_without_daily(soccer_db: Path) -> None:
     _insert_daily(soccer_db, "50006")
     ingest_official_results_to_history(
         soccer_db,
         _envelope([_official_item("50006", ft=(1, 0))]),
         variables={"startIndex": 0, "endIndex": 0},
     )
-    # Second manual-style pass with corrected FT; no daily row, tombstone present.
+    with get_connection(soccer_db) as conn:
+        conn.execute("DELETE FROM soccer_daily WHERE match_id=?", ("50006",))
+        conn.commit()
     ing = ingest_official_results_to_history(
         soccer_db,
         _envelope([_official_item("50006", ft=(2, 0))]),
@@ -542,60 +580,53 @@ def test_tombstone_does_not_block_manual_history_fix(soccer_db: Path) -> None:
     )
     assert ing.code == "success"
     assert ing.updated == 1
-    assert ing.daily_deleted == 0
+    assert ing.daily_updated == 0
     with get_connection(soccer_db) as conn:
         row = conn.execute(
             f"SELECT score_ft_home FROM {FOOTYLOGIC_MATCHES_TABLE} WHERE source_key=?",
             ("hkjc|50006",),
         ).fetchone()
         assert row["score_ft_home"] == 2
-        assert (
-            conn.execute(
-                f"SELECT COUNT(*) FROM {SOCCER_DAILY_REMOVED_TABLE} WHERE match_id='50006'"
-            ).fetchone()[0]
-            == 1
-        )
-        assert (
-            conn.execute(
-                "SELECT COUNT(*) FROM soccer_daily WHERE match_id='50006'"
-            ).fetchone()[0]
-            == 0
-        )
 
 
-def test_empty_daily_skips_without_graphql(soccer_db: Path, tmp_path: Path) -> None:
-    req = tmp_path / "requests"
-    req.mkdir()
-    (req / "match_results.json").write_text(
-        json.dumps(
-            {
-                "operationName": "matchResults",
-                "variables": {
-                    "startDate": "2026-11-01",
-                    "endDate": "2026-11-02",
-                    "startIndex": 0,
-                    "endIndex": 0,
-                    "teamId": None,
-                },
-                "query": "query matchResults { __typename }",
-            }
-        ),
-        encoding="utf-8",
+def test_save_update_results_settings_roundtrip(soccer_db: Path) -> None:
+    save_update_results_settings(
+        soccer_db, enabled=True, interval_value=5, interval_unit="mins", overwrite=False
     )
-    with patch(
-        "hppv.soccer_task_scheduler.send_soccer_graphql"
-    ) as send_mock:
-        detail = run_update_results_once(soccer_db, req)
-        send_mock.assert_not_called()
-    assert detail["ingest_code"] == "skipped_empty_daily"
-
-
-def test_scheduler_enable_and_restore(soccer_db: Path) -> None:
-    state = save_update_results_settings(
-        soccer_db, enabled=True, interval_value=2, interval_unit="mins"
-    )
+    state = get_update_results_state(soccer_db)
     assert state.enabled is True
-    assert state.next_run_at is not None
-    restored = restore_update_results_on_startup(soccer_db)
-    assert restored.enabled is True
-    assert restored.last_status in (None, "idle", STATUS_SUCCESS) or True
+    assert state.interval_value == 5
+    assert state.interval_unit == "mins"
+
+
+def test_restore_update_results_clears_running(soccer_db: Path) -> None:
+    save_update_results_settings(
+        soccer_db, enabled=False, interval_value=10, interval_unit="mins", overwrite=False
+    )
+    with get_connection(soccer_db) as conn:
+        conn.execute(
+            """
+            UPDATE soccer_task_settings
+               SET last_status = ?, last_detail_json = ?
+             WHERE task_key = ?
+            """,
+            (
+                "running",
+                json.dumps({"running": True}),
+                TASK_KEY_UPDATE_RESULTS,
+            ),
+        )
+        conn.commit()
+    restore_update_results_on_startup(soccer_db)
+    state = get_update_results_state(soccer_db)
+    assert state.running is False
+
+
+def test_run_update_results_once_empty_daily(soccer_db: Path) -> None:
+    with patch(
+        "hppv.soccer_task_scheduler.download_match_results_complete"
+    ) as mocked:
+        detail = run_update_results_once(soccer_db, Path("."))
+    mocked.assert_not_called()
+    assert detail["ingest_code"] == "skipped_empty_daily"
+    assert detail["daily_updated"] == 0

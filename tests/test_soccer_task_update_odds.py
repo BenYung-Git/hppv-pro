@@ -63,8 +63,8 @@ def _insert_match(
             (
                 match_id,
                 "FB1",
-                "2026-11-12",
-                "2026-11-12T20:00:00+08:00",
+                "2099-11-12",
+                "2099-11-12T20:00:00+08:00",
                 "EPL",
                 "英超",
                 home_team,
@@ -92,7 +92,7 @@ def _match_payload(
     return {
         "id": match_id,
         "frontEndId": "FB9",
-        "kickOffTime": "2026-11-12T12:00:00.000Z",
+        "kickOffTime": "2099-11-12T12:00:00.000Z",
         "status": "PreMatch",
         "homeTeam": {"name_ch": home_name},
         "awayTeam": {"name_ch": away_name},
@@ -197,10 +197,14 @@ def test_odds_ingest_existing_only_and_no_basic_overwrite(soccer_db: Path) -> No
             ]
         }
     }
-    r = update_odds_for_existing_matches(soccer_db, payload)
+    # before kickoff 2026-11-12T20:00+08
+    r = update_odds_for_existing_matches(
+        soccer_db, payload, now_utc="2026-11-12T10:00:00+00:00"
+    )
     assert r.code == "success"
     assert r.updated == 1
     assert r.skipped_missing == 1
+    assert r.skipped_after_kickoff == 0
     assert r.inserted == 0
     assert r.odds_changed == 1
     assert r.results_applied is False
@@ -214,7 +218,7 @@ def test_odds_ingest_existing_only_and_no_basic_overwrite(soccer_db: Path) -> No
         ).fetchone()
     assert keep["home_team"] == "原主隊"
     assert float(keep["home_odds"]) == pytest.approx(2.1)
-    assert keep["kickoff_at"] == "2026-11-12T20:00:00+08:00"
+    assert keep["kickoff_at"] == "2099-11-12T20:00:00+08:00"
     assert new is None
 
 
@@ -226,7 +230,7 @@ def test_odds_incomplete_does_not_blank_existing(soccer_db: Path) -> None:
                 {
                     "id": "M2",
                     "frontEndId": "FB2",
-                    "kickOffTime": "2026-11-12T12:00:00.000Z",
+                    "kickOffTime": "2099-11-12T12:00:00.000Z",
                     "status": "PreMatch",
                     "homeTeam": {"name_ch": "主"},
                     "awayTeam": {"name_ch": "客"},
@@ -236,7 +240,9 @@ def test_odds_incomplete_does_not_blank_existing(soccer_db: Path) -> None:
             ]
         }
     }
-    r = update_odds_for_existing_matches(soccer_db, payload)
+    r = update_odds_for_existing_matches(
+        soccer_db, payload, now_utc="2026-11-12T10:00:00+00:00"
+    )
     assert r.code == "success"
     assert r.had_incomplete == 1
     assert r.odds_unchanged == 1

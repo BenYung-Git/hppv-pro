@@ -236,10 +236,8 @@ def update_immediate_odds_from_race_records_for_meeting(
     Match rule identical to update_finish_pos_for_meeting. Missing/blank win_odds
     leaves 即時賠率 unchanged. After each overwrite, refresh 賠率差異 for that row.
     """
-    from hppv.racing_hkjc_graphql import (
-        compute_odds_diff,
-        venue_for_race_records,
-    )
+    from hppv.odds_format import compute_odds_diff
+    from hppv.racing_hkjc_graphql import venue_for_race_records
 
     date_iso = normalize_race_record_date_iso(race_date)
     venue_zh = venue_for_race_records(racecourse)
@@ -303,7 +301,7 @@ def update_immediate_odds_from_race_records_for_meeting(
 
 def recompute_all_odds_diffs(db_path: Path) -> dict[str, int]:
     """Recompute racecard_starters.賠率差異 = 預測賠率 − 即時賠率 for every starter."""
-    from hppv.racing_hkjc_graphql import compute_odds_diff
+    from hppv.odds_format import compute_odds_diff
 
     pred_col = qident(RACECARD_PREDICTED_ODDS_COLUMN)
     imm_col = qident(RACECARD_IMMEDIATE_ODDS_COLUMN)

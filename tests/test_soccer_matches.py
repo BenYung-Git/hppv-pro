@@ -10,6 +10,7 @@ from hppv.soccer_layout import default_layout_settings
 from hppv.soccer_matches import (
     STATUS_FILTER_MAPPING_CONNECTED,
     SoccerDataError,
+    daily_ft_outcome,
     fetch_matches_by_date,
     fetch_matches_filtered,
     format_kickoff_hhmm,
@@ -19,8 +20,10 @@ from hppv.soccer_matches import (
     normalize_record_index,
     normalize_status_filter,
     parse_all_matches_flag,
+    parse_hide_finished_flag,
     parse_requested_date,
     resolve_all_matches_arg,
+    resolve_hide_finished_arg,
     search_keys_from_layout,
     shift_date,
     sort_specs_from_layout,
@@ -115,6 +118,17 @@ def test_format_score_pair_non_negative_int() -> None:
     assert format_score_pair("1.5", "0") == "—"
     assert format_score_pair("abc", "1") == "—"
     assert format_score_pair(True, 1) == "—"
+
+
+def test_daily_ft_outcome_home_draw_away_void_and_empty() -> None:
+    assert daily_ft_outcome(None, None, None) == ("", "", "")
+    assert daily_ft_outcome("—", None, None) == ("", "", "")
+    assert daily_ft_outcome("失效", None, None) == ("neutral", "neutral", "")
+    assert daily_ft_outcome("2 : 1", 2, 1) == ("win", "lose", "home")
+    assert daily_ft_outcome("0 : 0", 0, 0) == ("draw", "draw", "draw")
+    assert daily_ft_outcome("1 : 3", 1, 3) == ("lose", "win", "away")
+    # Fallback parse from final_result text when score ints missing.
+    assert daily_ft_outcome("4 : 0", None, None) == ("win", "lose", "home")
 
 
 def test_fetch_by_date_order_and_readonly(tmp_path: Path) -> None:
@@ -519,3 +533,52 @@ def test_all_matches_ui_default_and_date_mode(
     assert "checked" in html_paged
     assert "2 / 2" in html_paged
     assert 'value="prematch" selected' in html_paged or "selected" in html_paged
+
+
+def test_hide_finished_filter(tmp_path: Path) -> None:
+    assert parse_hide_finished_flag(None) is True
+    assert parse_hide_finished_flag("") is True
+    assert parse_hide_finished_flag("0") is False
+    assert parse_hide_finished_flag("false") is False
+    assert parse_hide_finished_flag("1") is True
+    assert resolve_hide_finished_arg({}) is True
+    assert resolve_hide_finished_arg({"hide_finished": "0"}) is False
+
+    db = tmp_path / "soccer.sqlite3"
+    init_soccer_db(db)
+    _insert_match(
+        db,
+        match_id="OPEN",
+        match_date="2026-11-30",
+        kickoff_at="2026-11-30T12:00:00+08:00",
+    )
+    _insert_match(
+        db,
+        match_id="DONE",
+        match_date="2026-11-30",
+        kickoff_at="2026-11-30T13:00:00+08:00",
+    )
+    _insert_match(
+        db,
+        match_id="VOID",
+        match_date="2026-11-30",
+        kickoff_at="2026-11-30T14:00:00+08:00",
+    )
+    with get_connection(db) as conn:
+        conn.execute(
+            "UPDATE soccer_daily SET final_result=? WHERE match_id=?",
+            ("2 : 1", "DONE"),
+        )
+        conn.execute(
+            "UPDATE soccer_daily SET final_result=? WHERE match_id=?",
+            ("失效", "VOID"),
+        )
+        conn.commit()
+
+    hidden = fetch_matches_filtered(db, date(2026, 11, 30), hide_finished=True)
+    assert [m["match_id"] for m in hidden.matches] == ["OPEN"]
+    assert hidden.hide_finished is True
+
+    shown = fetch_matches_filtered(db, date(2026, 11, 30), hide_finished=False)
+    assert [m["match_id"] for m in shown.matches] == ["OPEN", "DONE", "VOID"]
+    assert shown.hide_finished is False

@@ -51,6 +51,7 @@ from hppv.soccer_matches import (
     parse_all_matches_flag,
     parse_requested_date,
     resolve_all_matches_arg,
+    resolve_hide_finished_arg,
     parse_sort_param,
     search_keys_from_layout,
     shift_date,
@@ -868,6 +869,31 @@ _RACING_INFO_TABS = frozenset(
 )
 
 
+@app.get("/racing/live-analysis")
+def racing_live_analysis() -> str:
+    """Live racing analysis shell: active meeting 賽日／場地 + race chips."""
+    from hppv.racing_daily import list_meeting_races, resolve_active_meeting
+
+    meeting = resolve_active_meeting(DB_PATH)
+    race_nos: list[int] = []
+    if meeting is not None:
+        race_nos = [
+            r.race_no
+            for r in list_meeting_races(
+                DB_PATH, race_date=meeting.race_date, racecourse=meeting.racecourse
+            )
+        ]
+    selected_race_no = race_nos[0] if race_nos else None
+    return render_template(
+        "racing_live_analysis.html",
+        race_date=(meeting.race_date if meeting else "—"),
+        racecourse_name=(meeting.racecourse_name if meeting else "—"),
+        racecourse=(meeting.racecourse if meeting else ""),
+        race_nos=race_nos,
+        selected_race_no=selected_race_no,
+    )
+
+
 @app.get("/racing/info")
 def racing_info() -> str:
     """Horse-racing info UI (daily=racecard; history=race_records; standard times)."""
@@ -1336,6 +1362,7 @@ def soccer_daily() -> str:
         request.args, active_tab=active_tab
     )
     all_matches = bool(daily_scope["all_matches"])
+    hide_finished = resolve_hide_finished_arg(request.args)
     date_invalid = bool(daily_scope["date_invalid"])
     selected = daily_scope["selected"]
     matches: list[dict[str, str]] = []
@@ -1398,6 +1425,7 @@ def soccer_daily() -> str:
         "status": list_state["status"],
         "status_filter_applied": False,
         "all_matches": all_matches,
+        "hide_finished": hide_finished,
         "loaded": False,
     }
     history_page_meta = _empty_history_page_meta(
@@ -1471,6 +1499,7 @@ def soccer_daily() -> str:
                 sync_at_hkt=sync_at_hkt,
                 page_meta=page_meta,
                 all_matches=all_matches,
+                hide_finished=hide_finished,
                 active_tab=active_tab,
                 open_layout_panel=open_layout_panel,
                 open_history_layout_panel=open_history_layout_panel,
@@ -1493,6 +1522,7 @@ def soccer_daily() -> str:
                 status=list_state["status"],
                 sort_specs=list_state["sort_specs"],
                 search_keys=list_state["search_keys"],
+                hide_finished=hide_finished,
             )
             matches = result.matches
             page_meta = {
@@ -1502,6 +1532,7 @@ def soccer_daily() -> str:
                 "status": result.status,
                 "status_filter_applied": result.status_filter_applied,
                 "all_matches": all_matches,
+                "hide_finished": result.hide_finished,
                 "loaded": True,
             }
         except SoccerDataError as e:
@@ -1522,6 +1553,7 @@ def soccer_daily() -> str:
         sync_at_hkt=sync_at_hkt,
         page_meta=page_meta,
         all_matches=all_matches,
+        hide_finished=hide_finished,
         active_tab=active_tab,
         open_layout_panel=open_layout_panel,
         open_history_layout_panel=open_history_layout_panel,
@@ -1675,6 +1707,7 @@ def _ingest_public_dict(request_key: str) -> dict[str, Any]:
         "had_complete": 0,
         "had_incomplete": 0,
         "skipped_missing": 0,
+        "skipped_after_kickoff": 0,
         "results_applied": False,
         "request_key": request_key,
         "ht_applied": 0,
@@ -1686,6 +1719,7 @@ def _ingest_public_dict(request_key: str) -> dict[str, Any]:
         "skipped_no_kickoff": 0,
         "skipped_not_in_daily": 0,
         "daily_deleted": 0,
+        "daily_updated": 0,
         "match_num_total": None,
         "matches_returned": None,
         "last_success_at": get_last_success_at(SOCCER_DB_PATH, request_key),
@@ -1717,6 +1751,7 @@ def _apply_ingest_result(ingest: dict[str, Any], ing: Any, request_key: str) -> 
             "had_complete": ing.had_complete,
             "had_incomplete": ing.had_incomplete,
             "skipped_missing": getattr(ing, "skipped_missing", 0) or 0,
+            "skipped_after_kickoff": getattr(ing, "skipped_after_kickoff", 0) or 0,
             "results_applied": ing.results_applied,
             "request_key": ing.request_key,
             "ht_applied": ing.ht_applied,
@@ -1728,6 +1763,7 @@ def _apply_ingest_result(ingest: dict[str, Any], ing: Any, request_key: str) -> 
             "skipped_no_kickoff": getattr(ing, "skipped_no_kickoff", 0) or 0,
             "skipped_not_in_daily": getattr(ing, "skipped_not_in_daily", 0) or 0,
             "daily_deleted": getattr(ing, "daily_deleted", 0) or 0,
+            "daily_updated": getattr(ing, "daily_updated", 0) or 0,
             "match_num_total": ing.match_num_total,
             "matches_returned": ing.matches_returned,
             "last_success_at": ing.last_success_at
@@ -2421,6 +2457,7 @@ def api_racing_horse_form() -> Any:
 def _records_soccer_daily_matches() -> Any:
     """Soccer daily list. Adapter for shared /api/records."""
     all_matches = resolve_all_matches_arg(request.args)
+    hide_finished = resolve_hide_finished_arg(request.args)
     selected, invalid = parse_requested_date(request.args.get("date"))
     if all_matches:
         if invalid or selected is None:
@@ -2443,6 +2480,7 @@ def _records_soccer_daily_matches() -> Any:
             status=list_state["status"],
             sort_specs=list_state["sort_specs"],
             search_keys=list_state["search_keys"],
+            hide_finished=hide_finished,
         )
     except SoccerDataError as e:
         logging.getLogger(__name__).exception("soccer daily-matches api failed: %s", e)
@@ -2454,6 +2492,7 @@ def _records_soccer_daily_matches() -> Any:
             "layout_key": LAYOUT_KEY_DAILY_MATCHES,
             "date": selected.isoformat(),
             "all_matches": all_matches,
+            "hide_finished": result.hide_finished,
             "matches": result.matches,
             "n": result.n,
             "total_count": result.total_count,

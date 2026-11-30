@@ -17,7 +17,8 @@ from hppv.schema import (
     SOCCER_DAILY_TABLE,
     SOCCER_SYNC_STATE_TABLE,
 )
-from hppv.soccer_db import get_connection, table_exists
+from hppv.soccer_db import ensure_soccer_daily_columns, get_connection, table_exists
+from hppv.soccer_matches import format_score_pair
 
 logger = logging.getLogger(__name__)
 
@@ -98,15 +99,172 @@ class IngestResult:
     # Odds-update diagnostics (optional; default 0 for other ingest paths).
     odds_changed: int = 0
     odds_unchanged: int = 0
-    # update_results / tombstone diagnostics.
+    # Kickoff freeze: downloaded but odds not written (now >= kickoff_at).
+    skipped_after_kickoff: int = 0
+    # update_results diagnostics (daily row retained; no delete/tombstone write).
+    daily_updated: int = 0
+    # Kept for Status JSON backward compatibility; always 0 after retain-daily flow.
     daily_deleted: int = 0
     skipped_tombstone: int = 0
     skipped_no_kickoff: int = 0
     skipped_not_in_daily: int = 0
 
 
+# Daily HT/FT display for MATCHVOIDED (same text as history).
+DAILY_VOID_RESULT_DISPLAY = "失效"
+
+
+def _daily_result_text(
+    pair: OfficialScorePair | None,
+    *,
+    voided: bool,
+    match_id: str,
+    field: str,
+) -> str | None:
+    if voided:
+        return DAILY_VOID_RESULT_DISPLAY
+    if pair is None:
+        return None
+    text = format_score_pair(pair.home, pair.away, match_id=match_id, field=field)
+    from hppv.display_format import EMPTY_DISPLAY
+
+    if text == EMPTY_DISPLAY:
+        return None
+    return text
+
+
+def _update_soccer_daily_official_results(
+    conn: sqlite3.Connection,
+    *,
+    match_id: str,
+    parsed: ParsedOfficialResult,
+    voided: bool,
+    stamp: str,
+    source_status: str | None,
+) -> None:
+    """
+    Write official HT/FT scores + display strings back onto the existing daily row.
+    Never deletes the row. Does not clear pred/diff columns.
+    """
+    if voided:
+        ht_h = ht_a = ft_h = ft_a = sh_h = sh_a = None
+        half_text = DAILY_VOID_RESULT_DISPLAY
+        final_text = DAILY_VOID_RESULT_DISPLAY
+    else:
+        ht_h = parsed.ht.home if parsed.ht is not None else None
+        ht_a = parsed.ht.away if parsed.ht is not None else None
+        ft_h = parsed.ft.home if parsed.ft is not None else None
+        ft_a = parsed.ft.away if parsed.ft is not None else None
+        sh_h = parsed.sh.home if parsed.sh is not None else None
+        sh_a = parsed.sh.away if parsed.sh is not None else None
+        half_text = _daily_result_text(
+            parsed.ht, voided=False, match_id=match_id, field="half_time_result"
+        )
+        final_text = _daily_result_text(
+            parsed.ft, voided=False, match_id=match_id, field="final_result"
+        )
+
+    # Do not blank existing HT display when payload only has FT.
+    if not voided and half_text is None:
+        conn.execute(
+            f"""
+            UPDATE {SOCCER_DAILY_TABLE} SET
+                score_ft_home = COALESCE(?, score_ft_home),
+                score_ft_away = COALESCE(?, score_ft_away),
+                score_2h_home = COALESCE(?, score_2h_home),
+                score_2h_away = COALESCE(?, score_2h_away),
+                final_result = COALESCE(?, final_result),
+                match_status = COALESCE(?, match_status),
+                result_fetched_at = ?,
+                updated_at = ?
+            WHERE match_id = ?;
+            """,
+            (
+                ft_h,
+                ft_a,
+                sh_h,
+                sh_a,
+                final_text,
+                source_status,
+                stamp,
+                stamp,
+                match_id,
+            ),
+        )
+        return
+
+    conn.execute(
+        f"""
+        UPDATE {SOCCER_DAILY_TABLE} SET
+            score_ht_home = ?,
+            score_ht_away = ?,
+            score_ft_home = ?,
+            score_ft_away = ?,
+            score_2h_home = ?,
+            score_2h_away = ?,
+            half_time_result = ?,
+            final_result = ?,
+            match_status = COALESCE(?, match_status),
+            result_fetched_at = ?,
+            updated_at = ?
+        WHERE match_id = ?;
+        """,
+        (
+            ht_h,
+            ht_a,
+            ft_h,
+            ft_a,
+            sh_h,
+            sh_a,
+            half_text,
+            final_text,
+            source_status,
+            stamp,
+            stamp,
+            match_id,
+        ),
+    )
+
+
 def utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "+00:00")
+
+
+def _parse_aware_datetime(raw: Any) -> datetime | None:
+    """Parse ISO datetime (Z or offset). Naive → assume UTC. Invalid → None."""
+    if raw is None:
+        return None
+    text = str(raw).strip()
+    if not text:
+        return None
+    if text.endswith("Z"):
+        text = text[:-1] + "+00:00"
+    try:
+        dt = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt
+
+
+def kickoff_has_started(kickoff_at: Any, *, now: datetime | str | None = None) -> bool:
+    """
+    True when now(HKT) >= kickoff_at (開場當下起視為已開場).
+    Missing/invalid kickoff → False (do not freeze odds).
+    """
+    ko = _parse_aware_datetime(kickoff_at)
+    if ko is None:
+        return False
+    if isinstance(now, str):
+        now_dt = _parse_aware_datetime(now)
+    elif isinstance(now, datetime):
+        now_dt = now if now.tzinfo is not None else now.replace(tzinfo=timezone.utc)
+    else:
+        now_dt = datetime.now(timezone.utc)
+    if now_dt is None:
+        now_dt = datetime.now(timezone.utc)
+    return now_dt.astimezone(HKT) >= ko.astimezone(HKT)
 
 
 def format_hkt_display(utc_iso: str) -> str:
@@ -353,9 +511,11 @@ def ingest_matches_and_odds(
     had_complete = sum(1 for m in parsed if m.has_complete_had)
     had_incomplete = len(parsed) - had_complete
 
+    touched_ids = [m.match_id for m in parsed]
     with get_connection(db_path) as conn:
         if not table_exists(conn, SOCCER_DAILY_TABLE):
             raise SoccerIngestError("table_missing", "soccer_daily missing; run init")
+        ensure_soccer_daily_columns(conn)
         if not table_exists(conn, SOCCER_SYNC_STATE_TABLE):
             raise SoccerIngestError(
                 "table_missing",
@@ -371,7 +531,8 @@ def ingest_matches_and_odds(
             for m in parsed:
                 existing = conn.execute(
                     "SELECT match_id, created_at, home_odds, draw_odds, away_odds, "
-                    "odds_fetched_at, odds_status FROM soccer_daily WHERE match_id = ?;",
+                    "odds_fetched_at, odds_status, kickoff_at "
+                    "FROM soccer_daily WHERE match_id = ?;",
                     (m.match_id,),
                 ).fetchone()
 
@@ -424,21 +585,27 @@ def ingest_matches_and_odds(
                     )
                     inserted += 1
                 else:
-                    if m.has_complete_had:
-                        home_odds, draw_odds, away_odds = m.home_odds, m.draw_odds, m.away_odds
-                        odds_fetched = stamp
-                        odds_status = m.odds_status
-                    else:
+                    # After kickoff: keep updating basics; freeze stored HAD odds.
+                    ko = existing["kickoff_at"] or m.kickoff_at
+                    freeze_odds = kickoff_has_started(ko, now=stamp)
+                    if freeze_odds or not m.has_complete_had:
                         home_odds = existing["home_odds"]
                         draw_odds = existing["draw_odds"]
                         away_odds = existing["away_odds"]
                         odds_fetched = existing["odds_fetched_at"]
-                        # Update odds_status only when source provides a clear HAD pool status.
-                        odds_status = (
-                            m.odds_status
-                            if m.odds_status is not None
-                            else existing["odds_status"]
-                        )
+                        if freeze_odds:
+                            odds_status = existing["odds_status"]
+                        else:
+                            # Update odds_status only when source provides a clear HAD pool status.
+                            odds_status = (
+                                m.odds_status
+                                if m.odds_status is not None
+                                else existing["odds_status"]
+                            )
+                    else:
+                        home_odds, draw_odds, away_odds = m.home_odds, m.draw_odds, m.away_odds
+                        odds_fetched = stamp
+                        odds_status = m.odds_status
 
                     conn.execute(
                         """
@@ -493,6 +660,16 @@ def ingest_matches_and_odds(
             conn.rollback()
             logger.exception("soccer ingest transaction failed: %s", e)
             raise SoccerIngestError("transaction_failed", str(e)) from e
+
+        try:
+            from hppv.soccer_prediction import refresh_predictions_for_match_ids
+
+            conn.execute("BEGIN;")
+            refresh_predictions_for_match_ids(conn, touched_ids)
+            conn.commit()
+        except Exception as e:
+            conn.rollback()
+            logger.exception("soccer predicted-odds refresh failed: %s", e)
 
     return IngestResult(
         code="success",
@@ -554,6 +731,7 @@ def update_odds_for_existing_matches(
     Does not insert new matches; does not overwrite basic match fields;
     does not apply official results (not connected yet).
     Incomplete HAD never blanks previously stored valid odds.
+    After kickoff (now >= kickoff_at): still counted in download, odds not written.
     """
     if not db_path.is_file():
         raise SoccerIngestError("db_missing", f"database missing: {db_path}")
@@ -578,13 +756,16 @@ def update_odds_for_existing_matches(
     had_complete = 0
     had_incomplete = 0
     skipped_missing = 0
+    skipped_after_kickoff = 0
     updated = 0
     odds_changed = 0
     odds_unchanged = 0
+    touched_ids: list[str] = []
 
     with get_connection(db_path) as conn:
         if not table_exists(conn, SOCCER_DAILY_TABLE):
             raise SoccerIngestError("table_missing", "soccer_daily missing; run init")
+        ensure_soccer_daily_columns(conn)
         if not table_exists(conn, SOCCER_SYNC_STATE_TABLE):
             raise SoccerIngestError(
                 "table_missing",
@@ -596,11 +777,22 @@ def update_odds_for_existing_matches(
             for m in parsed:
                 existing = conn.execute(
                     "SELECT match_id, home_odds, draw_odds, away_odds, "
-                    "odds_fetched_at, odds_status FROM soccer_daily WHERE match_id = ?;",
+                    "odds_fetched_at, odds_status, kickoff_at "
+                    "FROM soccer_daily WHERE match_id = ?;",
                     (m.match_id,),
                 ).fetchone()
                 if existing is None:
                     skipped_missing += 1
+                    continue
+
+                # Prefer DB kickoff_at; fall back to payload kickoff.
+                ko = existing["kickoff_at"] or m.kickoff_at
+                if kickoff_has_started(ko, now=stamp):
+                    skipped_after_kickoff += 1
+                    if m.has_complete_had:
+                        had_complete += 1
+                    else:
+                        had_incomplete += 1
                     continue
 
                 if m.has_complete_had:
@@ -657,8 +849,9 @@ def update_odds_for_existing_matches(
                     ),
                 )
                 updated += 1
+                touched_ids.append(m.match_id)
 
-            if updated == 0:
+            if updated == 0 and skipped_after_kickoff == 0:
                 conn.rollback()
                 return IngestResult(
                     code="skipped_no_existing",
@@ -670,12 +863,14 @@ def update_odds_for_existing_matches(
                     last_success_at=get_last_success_at(db_path, request_key),
                     detail="no existing match_id updated",
                     skipped_missing=skipped_missing,
+                    skipped_after_kickoff=0,
                     results_applied=False,
                     request_key=request_key,
                     odds_changed=0,
                     odds_unchanged=0,
                 )
 
+            # Download succeeded: refresh sync even when every existing row is post-kickoff.
             conn.execute(
                 """
                 INSERT INTO soccer_sync_state (request_key, last_success_at)
@@ -694,6 +889,18 @@ def update_odds_for_existing_matches(
             logger.exception("soccer odds-update transaction failed: %s", e)
             raise SoccerIngestError("transaction_failed", str(e)) from e
 
+        if touched_ids:
+            try:
+                from hppv.soccer_prediction import refresh_diffs_for_match_ids
+
+                conn.execute("BEGIN;")
+                # Odds-only refresh: recompute diffs; pred odds stay until match ingest/recalc.
+                refresh_diffs_for_match_ids(conn, touched_ids)
+                conn.commit()
+            except Exception as e:
+                conn.rollback()
+                logger.exception("soccer odds-diff refresh failed: %s", e)
+
     return IngestResult(
         code="success",
         processed=len(parsed),
@@ -703,6 +910,7 @@ def update_odds_for_existing_matches(
         had_incomplete=had_incomplete,
         last_success_at=stamp,
         skipped_missing=skipped_missing,
+        skipped_after_kickoff=skipped_after_kickoff,
         results_applied=False,
         request_key=request_key,
         odds_changed=odds_changed,
@@ -1214,6 +1422,26 @@ def ingest_official_match_results(
                     sh_applied += 1
 
             for p, vals in pending_updates:
+                half_text = None
+                final_text = None
+                if vals["will_ht"]:
+                    half_text = _daily_result_text(
+                        OfficialScorePair(
+                            vals["score_ht_home"], vals["score_ht_away"]
+                        ),
+                        voided=False,
+                        match_id=p.match_id,
+                        field="half_time_result",
+                    )
+                if vals["will_ft"]:
+                    final_text = _daily_result_text(
+                        OfficialScorePair(
+                            vals["score_ft_home"], vals["score_ft_away"]
+                        ),
+                        voided=False,
+                        match_id=p.match_id,
+                        field="final_result",
+                    )
                 conn.execute(
                     """
                     UPDATE soccer_daily SET
@@ -1223,6 +1451,8 @@ def ingest_official_match_results(
                         score_ft_away = ?,
                         score_2h_home = ?,
                         score_2h_away = ?,
+                        half_time_result = COALESCE(?, half_time_result),
+                        final_result = COALESCE(?, final_result),
                         result_fetched_at = ?,
                         updated_at = ?
                     WHERE match_id = ?;
@@ -1234,6 +1464,8 @@ def ingest_official_match_results(
                         vals["score_ft_away"],
                         vals["score_2h_home"],
                         vals["score_2h_away"],
+                        half_text,
+                        final_text,
                         stamp,
                         stamp,
                         p.match_id,
@@ -1540,8 +1772,8 @@ def ingest_official_results_to_history(
 ) -> IngestResult:
     """
     Official matchResults → upsert footylogic_matches (source=hkjc). If the
-    match is in soccer_daily, DELETE + tombstone in the same per-match
-    transaction.
+    match is in soccer_daily, UPDATE scores/result strings in the same
+    per-match transaction. Daily rows are retained (no DELETE, no new tombstone).
 
     Eligible branches:
       1) status==MATCHVOIDED (exact): write/update void history even when
@@ -1553,8 +1785,8 @@ def ingest_official_results_to_history(
 
     history_scope:
       daily_only — skip ids not in soccer_daily (auto task).
-      payload_all — upsert all eligible payload rows; delete daily only when
-        present (manual download). Tombstone never blocks history upsert.
+      payload_all — upsert all eligible payload rows; update daily only when
+        present (manual download). Existing tombstones never block history upsert.
     """
     if history_scope not in (HISTORY_SCOPE_DAILY_ONLY, HISTORY_SCOPE_PAYLOAD_ALL):
         raise SoccerIngestError(
@@ -1590,7 +1822,7 @@ def ingest_official_results_to_history(
     stamp = now_utc or utc_now_iso()
     inserted = 0
     updated = 0
-    daily_deleted = 0
+    daily_updated = 0
     skipped_status = 0
     skipped_unconfirmed = 0
     skipped_no_kickoff = 0
@@ -1603,12 +1835,8 @@ def ingest_official_results_to_history(
     with get_connection(db_path) as conn:
         if not table_exists(conn, SOCCER_DAILY_TABLE):
             raise SoccerIngestError("table_missing", "soccer_daily missing; run init")
+        ensure_soccer_daily_columns(conn)
         ensure_footylogic_schema(conn)
-        if not table_exists(conn, SOCCER_DAILY_REMOVED_TABLE):
-            raise SoccerIngestError(
-                "table_missing",
-                "soccer_daily_removed missing; run: python -m hppv.soccer_db init",
-            )
         if only_daily_ids is None:
             daily_ids = {
                 str(r["match_id"])
@@ -1649,11 +1877,6 @@ def ingest_official_results_to_history(
                 skipped_no_kickoff += 1
                 continue
 
-            tomb_reason = (
-                TOMBSTONE_REASON_OFFICIAL_VOID
-                if is_void
-                else TOMBSTONE_REASON_OFFICIAL_FT
-            )
             try:
                 conn.execute("BEGIN;")
                 action = _upsert_hkjc_history_row(
@@ -1667,27 +1890,23 @@ def ingest_official_results_to_history(
                     voided=is_void,
                 )
                 if in_daily:
-                    del_cur = conn.execute(
-                        f"DELETE FROM {SOCCER_DAILY_TABLE} WHERE match_id = ?;",
+                    _update_soccer_daily_official_results(
+                        conn,
+                        match_id=parsed.match_id,
+                        parsed=parsed,
+                        voided=is_void,
+                        stamp=stamp,
+                        source_status=parsed.source_status,
+                    )
+                    chk = conn.execute(
+                        f"SELECT 1 FROM {SOCCER_DAILY_TABLE} WHERE match_id = ?;",
                         (parsed.match_id,),
-                    )
-                    if del_cur.rowcount != 1:
+                    ).fetchone()
+                    if chk is None:
                         raise SoccerIngestError(
-                            "daily_delete_failed",
-                            f"expected 1 deleted row match_id={parsed.match_id} "
-                            f"rowcount={del_cur.rowcount}",
+                            "daily_update_failed",
+                            f"expected daily row match_id={parsed.match_id}",
                         )
-                    conn.execute(
-                        f"""
-                        INSERT INTO {SOCCER_DAILY_REMOVED_TABLE}
-                            (match_id, removed_at, reason)
-                        VALUES (?, ?, ?)
-                        ON CONFLICT(match_id) DO UPDATE SET
-                            removed_at = excluded.removed_at,
-                            reason = excluded.reason;
-                        """,
-                        (parsed.match_id, stamp, tomb_reason),
-                    )
                 conn.commit()
             except Exception:
                 conn.rollback()
@@ -1698,8 +1917,7 @@ def ingest_official_results_to_history(
             else:
                 updated += 1
             if in_daily:
-                daily_deleted += 1
-                daily_ids.discard(parsed.match_id)
+                daily_updated += 1
             if is_void:
                 void_applied += 1
             else:
@@ -1709,7 +1927,7 @@ def ingest_official_results_to_history(
                 if parsed.sh is not None:
                     sh_applied += 1
 
-        if daily_deleted == 0 and inserted == 0 and updated == 0:
+        if daily_updated == 0 and inserted == 0 and updated == 0:
             return IngestResult(
                 code="skipped_no_existing",
                 processed=len(seen),
@@ -1719,7 +1937,7 @@ def ingest_official_results_to_history(
                 had_incomplete=0,
                 last_success_at=get_last_success_at(db_path, request_key),
                 detail=(
-                    f"no confirmed-FT/void rows moved; skipped_status={skipped_status} "
+                    f"no confirmed-FT/void rows applied; skipped_status={skipped_status} "
                     f"skipped_unconfirmed={skipped_unconfirmed} "
                     f"skipped_no_kickoff={skipped_no_kickoff} "
                     f"skipped_not_in_daily={skipped_not_in_daily}"
@@ -1732,6 +1950,7 @@ def ingest_official_results_to_history(
                 skipped_not_in_daily=skipped_not_in_daily,
                 match_num_total=match_num_total,
                 matches_returned=matches_returned,
+                daily_updated=0,
                 daily_deleted=0,
             )
 
@@ -1747,7 +1966,7 @@ def ingest_official_results_to_history(
         conn.commit()
 
     detail = (
-        f"history inserted={inserted} updated={updated} daily_deleted={daily_deleted}; "
+        f"history inserted={inserted} updated={updated} daily_updated={daily_updated}; "
         f"ht_applied={ht_applied} ft_applied={ft_applied} sh_applied={sh_applied} "
         f"void_applied={void_applied}; "
         f"skipped_status={skipped_status} skipped_unconfirmed={skipped_unconfirmed} "
@@ -1774,6 +1993,7 @@ def ingest_official_results_to_history(
         skipped_not_in_daily=skipped_not_in_daily,
         match_num_total=match_num_total,
         matches_returned=matches_returned,
-        daily_deleted=daily_deleted,
+        daily_updated=daily_updated,
+        daily_deleted=0,
     )
 

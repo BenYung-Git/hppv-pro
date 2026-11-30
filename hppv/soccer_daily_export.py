@@ -48,6 +48,7 @@ class DailyExportRequest:
     sort_param: str
     columns: tuple[ExportColumn, ...]
     lang: str
+    hide_finished: bool = True
 
 
 def default_daily_export_basename(*, q: str, match_date: date | None) -> str:
@@ -81,6 +82,7 @@ def parse_daily_export_request(
     q = str(raw.get("q") or "").strip()
     status = normalize_status_filter(raw.get("status") or DEFAULT_STATUS_FILTER)
     all_matches = bool(raw.get("all_matches", True))
+    hide_finished = bool(raw.get("hide_finished", True))
     match_date: date | None = None
     if not all_matches:
         date_raw = str(raw.get("date") or "").strip()
@@ -125,6 +127,7 @@ def parse_daily_export_request(
         sort_param=sort_param,
         columns=columns,
         lang=lang,
+        hide_finished=hide_finished,
     )
 
 
@@ -159,6 +162,7 @@ def fetch_daily_export_rows(
             status=req.status,
             sort_specs=sort_specs,
             search_keys=search_keys,
+            hide_finished=req.hide_finished,
         )
     except SoccerDataError as e:
         raise HistoryExportError("read_error", str(e)) from e

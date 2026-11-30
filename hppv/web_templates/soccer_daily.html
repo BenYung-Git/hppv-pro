@@ -7,14 +7,14 @@
   .soccer-daily {
     --soccer-green: #1b7a3d;
     --soccer-green-bg: #e8f6ee;
-    --odds-home: #1a5fb4;
-    --odds-draw: #1a6b3a;
-    --odds-away: #c6461a;
-    /* Team chips (daily): home blue; away cream/brown (not purple; distinct from odds). */
-    --team-home-fg: #1a4f8c;
-    --team-away-fg: #704800;
-    --team-home-bg: #d4e5f7;
-    --team-away-bg: #fff3d6;
+    /* 主紅 / 和藍 / 客綠（賽事與往績：賠率＋主客隊統一） */
+    --odds-home: #c6461a;
+    --odds-draw: #1a5fb4;
+    --odds-away: #1a6b3a;
+    --team-home-fg: var(--odds-home);
+    --team-away-fg: var(--odds-away);
+    --team-home-bg: #f5cfc2;
+    --team-away-bg: #c5e8d4;
     --match-form-blue: #1a4f8c;
     --match-form-blue-deep: #0f3a6b;
     --match-form-blue-bg: #d4e5f7;
@@ -440,27 +440,31 @@
     background: var(--team-away-bg);
     color: var(--team-away-fg);
   }
-  /* History only: FT win/draw/lose chip fills (override daily home/away colours). */
-  .soccer-daily #tab-panel-history .team-chip.team-home,
-  .soccer-daily #tab-panel-history .team-chip.team-away {
-    background: var(--team-result-neutral-bg);
-    color: var(--team-result-neutral-fg);
-  }
-  .soccer-daily #tab-panel-history .team-chip.team-result-win {
+  /* FT outcome chips (daily + history): 勝紅／和藍／負綠 — same as 往績. */
+  .soccer-daily .team-chip.team-result-win {
     background: var(--team-result-win-bg);
     color: var(--team-result-win-fg);
   }
-  .soccer-daily #tab-panel-history .team-chip.team-result-draw {
+  .soccer-daily .team-chip.team-result-draw {
     background: var(--team-result-draw-bg);
     color: var(--team-result-draw-fg);
   }
-  .soccer-daily #tab-panel-history .team-chip.team-result-lose {
+  .soccer-daily .team-chip.team-result-lose {
     background: var(--team-result-lose-bg);
     color: var(--team-result-lose-fg);
   }
-  .soccer-daily #tab-panel-history .team-chip.team-result-neutral {
+  .soccer-daily .team-chip.team-result-neutral {
     background: var(--team-result-neutral-bg);
     color: var(--team-result-neutral-fg);
+  }
+  /* History unfinished/unknown: keep 主紅／客綠 side colours over neutral. */
+  .soccer-daily #tab-panel-history .team-chip.team-home.team-result-neutral {
+    background: var(--team-home-bg);
+    color: var(--team-home-fg);
+  }
+  .soccer-daily #tab-panel-history .team-chip.team-away.team-result-neutral {
+    background: var(--team-away-bg);
+    color: var(--team-away-fg);
   }
   /* Match-form panel: same FT highlight colours (daily + history). */
   .soccer-daily .match-form-panel .team-chip {
@@ -739,6 +743,26 @@
   .soccer-daily .odds-draw { color: var(--odds-draw); font-weight: 700; }
   .soccer-daily .odds-away { color: var(--odds-away); font-weight: 700; }
   .soccer-daily .odds-empty { color: #8a96a6; font-weight: 600; }
+  /* Confirmed FT: highlight only the winning HAD odds cell (往績 紅/藍/綠). */
+  .soccer-daily .odds-result-home {
+    color: var(--team-result-win-fg);
+    background: var(--team-result-win-bg);
+    font-weight: 700;
+  }
+  .soccer-daily .odds-result-draw {
+    color: var(--team-result-draw-fg);
+    background: var(--team-result-draw-bg);
+    font-weight: 700;
+  }
+  .soccer-daily .odds-result-away {
+    color: var(--team-result-lose-fg);
+    background: var(--team-result-lose-bg);
+    font-weight: 700;
+  }
+  /* Odds-diff rank highlight: max藍／mid綠／min紅底（字色仍主紅/和藍/客綠）. */
+  .soccer-daily .odds-diff-max { background: #c5daf5; }
+  .soccer-daily .odds-diff-mid { background: #c5e8d4; }
+  .soccer-daily .odds-diff-min { background: #f5cfc2; }
   .soccer-daily .cards { display: none; flex-direction: column; gap: 12px; }
   .soccer-daily .match-card {
     background: #fff;
@@ -1366,6 +1390,12 @@
                      value="{{ page_meta.q }}"
                      autocomplete="off">
             </div>
+            {% set hide_finished = hide_finished if hide_finished is defined else page_meta.get('hide_finished', true) %}
+            <label class="all-matches-wrap" for="match-hide-finished">
+              <input type="checkbox" id="match-hide-finished"
+                     {% if hide_finished %}checked{% endif %}>
+              {{ t('soccer.daily.filter.hide_finished') }}
+            </label>
             <div class="update-wrap">
               <button type="button" disabled aria-disabled="true">🔄 {{ t('soccer.daily.update') }}</button>
             </div>
@@ -2019,6 +2049,7 @@
     ingestResultsSection: {{ t('soccer.daily.ingest_results_section')|tojson }},
     ingestResultsPending: {{ t('soccer.daily.ingest_results_pending')|tojson }},
     ingestSkippedMissing: {{ t('soccer.daily.ingest_skipped_missing')|tojson }},
+    ingestSkippedAfterKickoff: {{ t('soccer.daily.ingest_skipped_after_kickoff')|tojson }},
     ingestSkippedStatus: {{ t('soccer.daily.ingest_skipped_status')|tojson }},
     ingestSkippedUnconfirmed: {{ t('soccer.daily.ingest_skipped_unconfirmed')|tojson }},
     ingestSkippedInsufficient: {{ t('soccer.daily.ingest_skipped_insufficient')|tojson }},
@@ -2043,6 +2074,7 @@
     ingestHistorySuccess: {{ t('soccer.daily.ingest_history_success')|tojson }},
     ingestHistoryNoChange: {{ t('soccer.daily.ingest_history_no_change')|tojson }},
     ingestDailyDeleted: {{ t('soccer.daily.ingest_daily_deleted')|tojson }},
+    ingestDailyUpdated: {{ t('soccer.daily.ingest_daily_updated')|tojson }},
     ingestSkippedNoKickoff: {{ t('soccer.daily.ingest_skipped_no_kickoff')|tojson }},
     ingestHistoryUpdated: {{ t('soccer.daily.ingest_history_updated')|tojson }},
     ingestFetchMode: {{ t('soccer.daily.ingest_fetch_mode')|tojson }},
@@ -2143,9 +2175,17 @@
     home_odds: {{ t('soccer.daily.odds.home')|tojson }},
     draw_odds: {{ t('soccer.daily.odds.draw')|tojson }},
     away_odds: {{ t('soccer.daily.odds.away')|tojson }},
+    pred_home_odds: {{ t('soccer.daily.col.pred_home_odds')|tojson }},
+    pred_draw_odds: {{ t('soccer.daily.col.pred_draw_odds')|tojson }},
+    pred_away_odds: {{ t('soccer.daily.col.pred_away_odds')|tojson }},
+    home_odds_diff: {{ t('soccer.daily.col.home_odds_diff')|tojson }},
+    draw_odds_diff: {{ t('soccer.daily.col.draw_odds_diff')|tojson }},
+    away_odds_diff: {{ t('soccer.daily.col.away_odds_diff')|tojson }},
     score_ht: {{ t('soccer.daily.col.ht')|tojson }},
     score_2h: {{ t('soccer.daily.col.2h')|tojson }},
     score_ft: {{ t('soccer.daily.col.ft')|tojson }},
+    half_time_result: {{ t('soccer.daily.col.half_time_result')|tojson }},
+    final_result: {{ t('soccer.daily.col.final_result')|tojson }},
     ui_et: {{ t('soccer.daily.col.et')|tojson }},
     score_pen: {{ t('soccer.daily.col.pen')|tojson }},
     result_status: {{ t('soccer.daily.col.result_status')|tojson }},
@@ -2162,9 +2202,17 @@
     home_odds: {{ t('soccer.daily.col.desc.home_odds')|tojson }},
     draw_odds: {{ t('soccer.daily.col.desc.draw_odds')|tojson }},
     away_odds: {{ t('soccer.daily.col.desc.away_odds')|tojson }},
+    pred_home_odds: {{ t('soccer.daily.col.desc.pred_home_odds')|tojson }},
+    pred_draw_odds: {{ t('soccer.daily.col.desc.pred_draw_odds')|tojson }},
+    pred_away_odds: {{ t('soccer.daily.col.desc.pred_away_odds')|tojson }},
+    home_odds_diff: {{ t('soccer.daily.col.desc.home_odds_diff')|tojson }},
+    draw_odds_diff: {{ t('soccer.daily.col.desc.draw_odds_diff')|tojson }},
+    away_odds_diff: {{ t('soccer.daily.col.desc.away_odds_diff')|tojson }},
     score_ht: {{ t('soccer.daily.col.desc.score_ht')|tojson }},
     score_2h: {{ t('soccer.daily.col.desc.score_2h')|tojson }},
     score_ft: {{ t('soccer.daily.col.desc.score_ft')|tojson }},
+    half_time_result: {{ t('soccer.daily.col.desc.half_time_result')|tojson }},
+    final_result: {{ t('soccer.daily.col.desc.final_result')|tojson }},
     ui_et: {{ t('soccer.daily.col.desc.ui_et')|tojson }},
     score_pen: {{ t('soccer.daily.col.desc.score_pen')|tojson }},
     result_status: {{ t('soccer.daily.col.desc.result_status')|tojson }},
@@ -2212,8 +2260,12 @@
   let layoutDraft = JSON.parse(JSON.stringify(layoutSaved));
   let layoutCatalog = {{ layout_catalog|tojson }};
   const pageMetaInit = {{ page_meta|tojson }};
-  // Committed filter: all_matches + date (form) + status + search. Cursor n must not use draft text.
+  // Committed filter: all_matches + date (form) + status + search + hide_finished.
+  // Cursor n must not use draft text.
   let committedQ = String(pageMetaInit.q || "");
+  let committedHideFinished = pageMetaInit.hide_finished !== false;
+  const hideFinishedInput = document.getElementById("match-hide-finished");
+  if (hideFinishedInput) hideFinishedInput.checked = committedHideFinished;
   let committedStatus = String(pageMetaInit.status || "prematch");
   let committedAllMatches = pageMetaInit.all_matches !== false;
   let listN = Number(pageMetaInit.n) || 1;
@@ -2711,7 +2763,7 @@
           MSG.ingestProcessed + "：" + (ing.processed || 0) + "\n" +
           MSG.ingestHistoryInserted + "：" + (ing.inserted || 0) + "\n" +
           MSG.ingestHistoryUpdated + "：" + (ing.updated || 0) + "\n" +
-          MSG.ingestDailyDeleted + "：" + (ing.daily_deleted || 0) + "\n" +
+          MSG.ingestDailyUpdated + "：" + (ing.daily_updated || 0) + "\n" +
           MSG.ingestHtApplied + "：" + (ing.ht_applied || 0) + "\n" +
           MSG.ingestFtApplied + "：" + (ing.ft_applied || 0) + "\n" +
           MSG.ingestShApplied + "：" + (ing.sh_applied || 0) + "\n" +
@@ -2762,6 +2814,7 @@
           MSG.ingestHadMissing + "：" + (ing.had_incomplete || 0) + "\n";
         if (isOddsUpdate) {
           text += MSG.ingestSkippedMissing + "：" + (ing.skipped_missing || 0) + "\n";
+          text += MSG.ingestSkippedAfterKickoff + "：" + (ing.skipped_after_kickoff || 0) + "\n";
           text += MSG.ingestResultsPending + "\n";
           text += MSG.syncOddsLabel + "：" + (ing.last_success_at_hkt || MSG.updatedAtNever) + "\n";
         } else if (ing.status === "success") {
@@ -2783,6 +2836,124 @@
   function oddsClass(v, kind) {
     if (v === "—") return "odds-empty";
     return kind;
+  }
+
+  const ODDS_DIFF_KEYS = ["home_odds_diff", "draw_odds_diff", "away_odds_diff"];
+  const ODDS_RESULT_CLASS = {
+    home: "odds-result-home",
+    draw: "odds-result-draw",
+    away: "odds-result-away",
+  };
+  const HAD_SIDE_BY_ODDS_KEY = {
+    home_odds: "home",
+    draw_odds: "draw",
+    away_odds: "away",
+    final_odds_home: "home",
+    final_odds_draw: "draw",
+    final_odds_away: "away",
+  };
+  const ODDS_SIDE_CLASS = {
+    home_odds: "odds-home",
+    draw_odds: "odds-draw",
+    away_odds: "odds-away",
+    pred_home_odds: "odds-home",
+    pred_draw_odds: "odds-draw",
+    pred_away_odds: "odds-away",
+    home_odds_diff: "odds-home",
+    draw_odds_diff: "odds-draw",
+    away_odds_diff: "odds-away",
+    final_odds_home: "odds-home",
+    final_odds_draw: "odds-draw",
+    final_odds_away: "odds-away",
+  };
+
+  function parseOddsDiffNumber(raw) {
+    if (raw == null) return null;
+    const text = String(raw).trim();
+    if (!text || text === EMPTY_CELL || text === "—") return null;
+    const n = Number(text);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function oddsDiffHighlightClasses(m) {
+    /** Rank three diffs: max→blue bg, mid→green bg, min→red bg. Ties share. */
+    const out = {
+      home_odds_diff: "",
+      draw_odds_diff: "",
+      away_odds_diff: "",
+    };
+    const parsed = [];
+    for (const key of ODDS_DIFF_KEYS) {
+      const n = parseOddsDiffNumber(m[key]);
+      if (n == null) continue;
+      parsed.push({ key, n });
+    }
+    if (!parsed.length) return out;
+    const uniq = Array.from(new Set(parsed.map((p) => p.n))).sort((a, b) => b - a);
+    const maxV = uniq[0];
+    const minV = uniq[uniq.length - 1];
+    for (const p of parsed) {
+      if (p.n === maxV) out[p.key] = "odds-diff-max";
+      else if (p.n === minV) out[p.key] = "odds-diff-min";
+      else out[p.key] = "odds-diff-mid";
+    }
+    return out;
+  }
+
+  function oddsSideClass(key, raw) {
+    const side = ODDS_SIDE_CLASS[key];
+    if (!side) return "";
+    return oddsClass(raw, side);
+  }
+
+  const FT_VOID_MARKS = { "失效": true, Void: true, void: true };
+
+  function parseFtScorePair(raw) {
+    if (raw == null) return null;
+    const text = String(raw).trim();
+    if (!text || text === EMPTY_CELL || text === "—") return null;
+    if (FT_VOID_MARKS[text]) return { voided: true };
+    const m = text.match(/^(\d+)\s*:\s*(\d+)$/);
+    if (!m) return null;
+    return { home: Number(m[1]), away: Number(m[2]), voided: false };
+  }
+
+  function deriveDailyFtOutcome(m) {
+    /** Prefer API fields; else parse final_result / score_ft (FT only, never HT). */
+    const apiHad = m && m.had_result_side != null ? String(m.had_result_side).trim() : "";
+    const apiHome = m && m.home_team_result != null ? String(m.home_team_result).trim() : "";
+    const apiAway = m && m.away_team_result != null ? String(m.away_team_result).trim() : "";
+    if (apiHad === "home" || apiHad === "draw" || apiHad === "away" ||
+        apiHome === "win" || apiHome === "draw" || apiHome === "lose" || apiHome === "neutral") {
+      return {
+        home: (apiHome === "win" || apiHome === "draw" || apiHome === "lose" || apiHome === "neutral") ? apiHome : "",
+        away: (apiAway === "win" || apiAway === "draw" || apiAway === "lose" || apiAway === "neutral") ? apiAway : "",
+        had: (apiHad === "home" || apiHad === "draw" || apiHad === "away") ? apiHad : (
+          apiHome === "win" ? "home" : apiHome === "draw" ? "draw" : apiHome === "lose" ? "away" : ""
+        ),
+      };
+    }
+    const pair = parseFtScorePair(m && m.final_result) || parseFtScorePair(m && m.score_ft);
+    if (!pair) return { home: "", away: "", had: "" };
+    if (pair.voided) return { home: "neutral", away: "neutral", had: "" };
+    if (pair.home > pair.away) return { home: "win", away: "lose", had: "home" };
+    if (pair.home < pair.away) return { home: "lose", away: "win", had: "away" };
+    return { home: "draw", away: "draw", had: "draw" };
+  }
+
+  function matchHadResultSide(m) {
+    return deriveDailyFtOutcome(m).had;
+  }
+
+  function matchTeamResultKind(m, side) {
+    const out = deriveDailyFtOutcome(m);
+    return side === "away" ? out.away : out.home;
+  }
+
+  function liveOddsResultClass(colKey, hadSide) {
+    if (!hadSide || !(colKey in HAD_SIDE_BY_ODDS_KEY)) return "";
+    if (HAD_SIDE_BY_ODDS_KEY[colKey] !== hadSide) return "";
+    return ODDS_RESULT_CLASS[hadSide] || "";
   }
 
   function fillTeamNameEl(el, name, side, resultKind) {
@@ -3250,6 +3421,7 @@
   function appendDailyUrlParams(params) {
     const dateInput = document.getElementById("match-date");
     params.set("all_matches", committedAllMatches ? "1" : "0");
+    params.set("hide_finished", committedHideFinished ? "1" : "0");
     if (dateInput && dateInput.value) params.set("date", dateInput.value);
     params.set("n", String(listN || 1));
     if (committedQ) params.set("q", committedQ);
@@ -3334,6 +3506,7 @@
       const params = new URLSearchParams();
       const dateInput = document.getElementById("match-date");
       params.set("all_matches", committedAllMatches ? "1" : "0");
+      params.set("hide_finished", committedHideFinished ? "1" : "0");
       if (dateInput && dateInput.value) params.set("date", dateInput.value);
       if (committedStatus) params.set("status", committedStatus);
       return params;
@@ -3377,6 +3550,10 @@
       if (typeof data.status === "string" && data.status) committedStatus = data.status;
       if (typeof data.all_matches === "boolean") {
         applyAllMatchesControls(data.all_matches);
+      }
+      if (typeof data.hide_finished === "boolean") {
+        committedHideFinished = data.hide_finished;
+        if (hideFinishedInput) hideFinishedInput.checked = committedHideFinished;
       }
       const dateInput = document.getElementById("match-date");
       if (typeof data.date === "string" && data.date && !committedAllMatches && dateInput) {
@@ -3447,6 +3624,7 @@
     if (searchInput) committedQ = (searchInput.value || "").trim();
     if (statusFilter) committedStatus = statusFilter.value || "prematch";
     if (allMatchesCheckbox) committedAllMatches = !!allMatchesCheckbox.checked;
+    if (hideFinishedInput) committedHideFinished = !!hideFinishedInput.checked;
     applyAllMatchesControls(committedAllMatches);
     dailyListCtrl.setQuery(committedQ, null);
     dailyListCtrl.syncSortFromLayout();
@@ -3539,32 +3717,39 @@
       });
       tdForm.appendChild(formBtn);
       tr.appendChild(tdForm);
+      const diffHl = oddsDiffHighlightClasses(m);
+      const hadSide = matchHadResultSide(m);
+      const homeRes = matchTeamResultKind(m, "home");
+      const awayRes = matchTeamResultKind(m, "away");
       for (const c of cols) {
         const td = document.createElement("td");
         td.className = "c-center";
         td.style.width = c.width + "px";
         if (c.key === "icon") td.innerHTML = soccerBallSvg();
-        else if (c.key === "home_odds") {
-          td.className = "c-center " + oddsClass(m.home_odds, "odds-home");
-          td.textContent = m.home_odds;
-        } else if (c.key === "draw_odds") {
-          td.className = "c-center " + oddsClass(m.draw_odds, "odds-draw");
-          td.textContent = m.draw_odds;
-        } else if (c.key === "away_odds") {
-          td.className = "c-center " + oddsClass(m.away_odds, "odds-away");
-          td.textContent = m.away_odds;
+        else if (ODDS_SIDE_CLASS[c.key]) {
+          const text = cellValue(m, c.key);
+          const resultCls = liveOddsResultClass(c.key, hadSide);
+          if (resultCls) {
+            td.className = "c-center " + resultCls;
+          } else {
+            const side = oddsSideClass(c.key, text);
+            const hl = ODDS_DIFF_KEYS.indexOf(c.key) >= 0 ? (diffHl[c.key] || "") : "";
+            td.className = "c-center " + side + (hl ? (" " + hl) : "");
+          }
+          td.textContent = text;
         } else {
           if (c.key === "competition_name_zh") td.classList.add("comp-name");
           if (c.key === "home_team") {
             td.className = "c-left";
-            fillTeamNameEl(td, cellValue(m, c.key), "home");
+            fillTeamNameEl(td, cellValue(m, c.key), "home", homeRes || undefined);
           } else if (c.key === "away_team") {
             td.className = "c-left";
-            fillTeamNameEl(td, cellValue(m, c.key), "away");
+            fillTeamNameEl(td, cellValue(m, c.key), "away", awayRes || undefined);
           } else {
             const text = cellValue(m, c.key);
             td.textContent = text;
-            if ((c.key.indexOf("score_") === 0 || c.key === "result_status" || c.key === "ui_et") && text === EMPTY_CELL) {
+            if ((c.key.indexOf("score_") === 0 || c.key === "result_status" || c.key === "ui_et" ||
+                 c.key === "half_time_result" || c.key === "final_result") && text === EMPTY_CELL) {
               td.title = MSG.resultNotConnected;
             }
           }
@@ -3577,6 +3762,8 @@
       art.className = "match-card";
       let extras = '<div class="card-odds">';
       const showMatchDate = cols.some((c) => c.key === "match_date");
+      const cardDiffHl = oddsDiffHighlightClasses(m);
+      const cardHadSide = matchHadResultSide(m);
       for (const c of cols) {
         if (c.key === "icon" || c.key === "match_date" || c.key === "kickoff_hhmm" || c.key === "match_code" ||
             c.key === "competition_code" || c.key === "competition_name_zh" ||
@@ -3584,9 +3771,16 @@
         const label = COL_LABEL[c.key] || c.key;
         const val = cellValue(m, c.key);
         let cls = "value";
-        if (c.key === "home_odds") cls = "value " + oddsClass(m.home_odds, "odds-home");
-        if (c.key === "draw_odds") cls = "value " + oddsClass(m.draw_odds, "odds-draw");
-        if (c.key === "away_odds") cls = "value " + oddsClass(m.away_odds, "odds-away");
+        if (ODDS_SIDE_CLASS[c.key]) {
+          const resultCls = liveOddsResultClass(c.key, cardHadSide);
+          if (resultCls) {
+            cls = "value " + resultCls;
+          } else {
+            const side = oddsSideClass(c.key, val);
+            const hl = ODDS_DIFF_KEYS.indexOf(c.key) >= 0 ? (cardDiffHl[c.key] || "") : "";
+            cls = "value " + side + (hl ? (" " + hl) : "");
+          }
+        }
         extras += '<div class="cell"><span class="label">' + label + '</span><span class="' + cls + '"></span></div>';
       }
       extras += "</div>";
@@ -3611,8 +3805,8 @@
       art.querySelector(".comp-name").textContent = m.competition_name_zh;
       art.querySelector(".ko").textContent = (showMatchDate && m.match_date ? (m.match_date + " ") : "") + m.kickoff_hhmm;
       art.querySelector(".mc").textContent = MSG.colMatchCode + " " + m.match_code;
-      fillTeamNameEl(art.querySelector(".home"), m.home_team, "home");
-      fillTeamNameEl(art.querySelector(".away"), m.away_team, "away");
+      fillTeamNameEl(art.querySelector(".home"), m.home_team, "home", homeRes || undefined);
+      fillTeamNameEl(art.querySelector(".away"), m.away_team, "away", awayRes || undefined);
       const valueEls = art.querySelectorAll(".card-odds .cell .value, .card-odds .cell [class^='value']");
       let vi = 0;
       for (const c of cols) {
@@ -3651,6 +3845,11 @@
   applyAllMatchesControls(committedAllMatches);
   if (allMatchesCheckbox) {
     allMatchesCheckbox.addEventListener("change", () => {
+      submitListCriteria({ n: 1 });
+    });
+  }
+  if (hideFinishedInput) {
+    hideFinishedInput.addEventListener("change", () => {
       submitListCriteria({ n: 1 });
     });
   }
@@ -4351,6 +4550,8 @@
       });
       tdForm.appendChild(formBtn);
       tr.appendChild(tdForm);
+      const histDiffHl = oddsDiffHighlightClasses(m);
+      const histHadSide = matchHadResultSide(m);
       for (const c of cols) {
         const td = document.createElement("td");
         td.className = "c-center";
@@ -4362,6 +4563,17 @@
         } else if (c.key === "away_team") {
           td.className = "c-left";
           fillTeamNameEl(td, m[c.key], "away", m.away_team_result || "neutral");
+        } else if (ODDS_SIDE_CLASS[c.key]) {
+          const text = m[c.key] == null || m[c.key] === "" ? EMPTY_CELL : String(m[c.key]);
+          const resultCls = liveOddsResultClass(c.key, histHadSide);
+          if (resultCls) {
+            td.className = "c-center " + resultCls;
+          } else {
+            const side = oddsSideClass(c.key, text);
+            const hl = ODDS_DIFF_KEYS.indexOf(c.key) >= 0 ? (histDiffHl[c.key] || "") : "";
+            td.className = "c-center " + side + (hl ? (" " + hl) : "");
+          }
+          td.textContent = text;
         } else {
           const text = m[c.key];
           td.textContent = text == null || text === "" ? "—" : String(text);
@@ -4756,6 +4968,7 @@
     }
     if (searchInput) committedQ = (searchInput.value || "").trim();
     if (allMatchesCheckbox) committedAllMatches = !!allMatchesCheckbox.checked;
+    if (hideFinishedInput) committedHideFinished = !!hideFinishedInput.checked;
     if (typeof committedStatus !== "string" || !committedStatus) {
       committedStatus = "prematch";
     }
@@ -4983,6 +5196,7 @@
             q: committedQ || "",
             status: committedStatus || "prematch",
             all_matches: !!committedAllMatches,
+            hide_finished: !!committedHideFinished,
             date: dateInputEl ? dateInputEl.value : "",
             sort: currentSortParam(),
             columns: columns,
@@ -5168,6 +5382,10 @@
     const mapped = tab === "history-layout" ? "history" : (tab === "layout" ? "matches" : tab);
     if (params.has("all_matches")) {
       applyAllMatchesControls(params.get("all_matches") !== "0");
+    }
+    if (params.has("hide_finished")) {
+      committedHideFinished = params.get("hide_finished") !== "0";
+      if (hideFinishedInput) hideFinishedInput.checked = committedHideFinished;
     }
     if (params.get("date") && dateInputEl) dateInputEl.value = params.get("date");
     if (params.has("q")) {

@@ -96,8 +96,10 @@ UPDATE_ODDS_SCOPE = {
         "Reuses update_odds_and_results / matches_and_odds.json (endIndex=40, "
         "startDate/endDate null). Updates HAD odds on existing soccer_daily "
         "rows only; no INSERT; no basic field overwrite; no official results. "
-        "Not a full soccer_daily scan. Concurrent update_matches runs are "
-        "serialized via an in-process shared job lock (not multi-worker safe)."
+        "After kickoff (now >= kickoff_at) download still runs but odds are "
+        "not written. Not a full soccer_daily scan. Concurrent update_matches "
+        "runs are serialized via an in-process shared job lock "
+        "(not multi-worker safe)."
     ),
     "multi_worker_safe": False,
 }
@@ -637,6 +639,7 @@ def run_update_odds_once(
             "had_complete": ing.had_complete,
             "had_incomplete": ing.had_incomplete,
             "skipped_missing": ing.skipped_missing,
+            "skipped_after_kickoff": ing.skipped_after_kickoff,
             "odds_changed": ing.odds_changed,
             "odds_unchanged": ing.odds_unchanged,
             "results_applied": ing.results_applied,
@@ -802,6 +805,7 @@ def run_update_results_once(
                 "inserted": 0,
                 "updated": 0,
                 "daily_deleted": 0,
+                "daily_updated": 0,
                 "finished_at": utc_now_iso(),
                 "detail": "soccer_daily empty",
             }
@@ -846,6 +850,7 @@ def run_update_results_once(
             "inserted": ing.inserted,
             "updated": ing.updated,
             "daily_deleted": ing.daily_deleted,
+            "daily_updated": getattr(ing, "daily_updated", 0) or 0,
             "ht_applied": ing.ht_applied,
             "ft_applied": ing.ft_applied,
             "sh_applied": ing.sh_applied,

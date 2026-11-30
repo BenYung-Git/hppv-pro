@@ -35,9 +35,17 @@ _SORT_SQL: dict[str, str] = {
     "home_odds": "home_odds",
     "draw_odds": "draw_odds",
     "away_odds": "away_odds",
+    "pred_home_odds": "pred_home_odds",
+    "pred_draw_odds": "pred_draw_odds",
+    "pred_away_odds": "pred_away_odds",
+    "home_odds_diff": "home_odds_diff",
+    "draw_odds_diff": "draw_odds_diff",
+    "away_odds_diff": "away_odds_diff",
     "score_ht": "score_ht_home",
     "score_2h": "score_2h_home",
     "score_ft": "score_ft_home",
+    "half_time_result": "half_time_result",
+    "final_result": "final_result",
     "score_pen": "score_pen_home",
     "result_status": "result_status",
 }
@@ -62,6 +70,23 @@ _SEARCH_SQL: dict[str, str] = {
         "CASE WHEN away_odds IS NULL OR away_odds <= 0 THEN NULL "
         "ELSE lower(printf('%.2f', away_odds)) END"
     ),
+    "pred_home_odds": (
+        "CASE WHEN pred_home_odds IS NULL OR pred_home_odds <= 0 THEN NULL "
+        "ELSE lower(printf('%.2f', pred_home_odds)) END"
+    ),
+    "pred_draw_odds": (
+        "CASE WHEN pred_draw_odds IS NULL OR pred_draw_odds <= 0 THEN NULL "
+        "ELSE lower(printf('%.2f', pred_draw_odds)) END"
+    ),
+    "pred_away_odds": (
+        "CASE WHEN pred_away_odds IS NULL OR pred_away_odds <= 0 THEN NULL "
+        "ELSE lower(printf('%.2f', pred_away_odds)) END"
+    ),
+    "home_odds_diff": "lower(ifnull(home_odds_diff,''))",
+    "draw_odds_diff": "lower(ifnull(draw_odds_diff,''))",
+    "away_odds_diff": "lower(ifnull(away_odds_diff,''))",
+    "half_time_result": "lower(ifnull(half_time_result,''))",
+    "final_result": "lower(ifnull(final_result,''))",
     "score_ht": (
         "CASE WHEN score_ht_home IS NULL OR score_ht_away IS NULL THEN NULL "
         "ELSE lower(score_ht_home || ' : ' || score_ht_away) END"
@@ -94,6 +119,12 @@ _MATCH_SELECT_SQL = """
                     home_odds,
                     draw_odds,
                     away_odds,
+                    pred_home_odds,
+                    pred_draw_odds,
+                    pred_away_odds,
+                    home_odds_diff,
+                    draw_odds_diff,
+                    away_odds_diff,
                     score_ht_home,
                     score_ht_away,
                     score_2h_home,
@@ -102,6 +133,8 @@ _MATCH_SELECT_SQL = """
                     score_ft_away,
                     score_pen_home,
                     score_pen_away,
+                    half_time_result,
+                    final_result,
                     result_status
                 FROM soccer_daily
 """
@@ -118,6 +151,7 @@ class MatchListResult:
     status: str
     status_filter_applied: bool
     all_matches: bool = False
+    hide_finished: bool = True
 
 
 def parse_all_matches_flag(raw: Any) -> bool:
@@ -151,6 +185,34 @@ def resolve_all_matches_arg(args: Any) -> bool:
         # Undecoded HTML entity link: ?date=X&amp;all_matches=0
         if "amp;all_matches" in args:
             return parse_all_matches_flag(args.get("amp;all_matches"))
+    return True
+
+
+def parse_hide_finished_flag(raw: Any) -> bool:
+    """
+    Hide-finished checkbox. Default True when missing/blank.
+    Explicit false: 0 / false / no / off (case-insensitive).
+    Explicit true: 1 / true / yes / on.
+    """
+    if raw is None:
+        return True
+    text = str(raw).strip().lower()
+    if text == "":
+        return True
+    if text in ("0", "false", "no", "off"):
+        return False
+    if text in ("1", "true", "yes", "on"):
+        return True
+    return True
+
+
+def resolve_hide_finished_arg(args: Any) -> bool:
+    """Read hide_finished from request args; default True when absent."""
+    if hasattr(args, "get"):
+        if "hide_finished" in args:
+            return parse_hide_finished_flag(args.get("hide_finished"))
+        if "amp;hide_finished" in args:
+            return parse_hide_finished_flag(args.get("amp;hide_finished"))
     return True
 
 
@@ -257,6 +319,52 @@ def _parse_non_negative_int(value: Any) -> int | None:
     return None
 
 
+# Presentation-only FT outcome (same tokens as history team chips).
+TEAM_RESULT_WIN = "win"
+TEAM_RESULT_DRAW = "draw"
+TEAM_RESULT_LOSE = "lose"
+TEAM_RESULT_NEUTRAL = "neutral"
+# Daily void display written by soccer_ingest (keep in sync with DAILY_VOID_RESULT_DISPLAY).
+DAILY_VOID_RESULT_DISPLAY = "失效"
+HAD_RESULT_HOME = "home"
+HAD_RESULT_DRAW = "draw"
+HAD_RESULT_AWAY = "away"
+
+
+def daily_ft_outcome(
+    final_result: Any,
+    score_ft_home: Any,
+    score_ft_away: Any,
+) -> tuple[str, str, str]:
+    """
+    Daily FT presentation for team chips + HAD odds highlight.
+
+    Returns (home_team_result, away_team_result, had_result_side).
+    No final_result yet → ("", "", "") so UI keeps side colours.
+    Void → neutral + no HAD highlight. Confirmed FT → win/draw/lose + side.
+    Never uses HT.
+    """
+    text = str(final_result).strip() if final_result is not None else ""
+    if text == "" or text == EMPTY_DISPLAY:
+        return "", "", ""
+    if text == DAILY_VOID_RESULT_DISPLAY:
+        return TEAM_RESULT_NEUTRAL, TEAM_RESULT_NEUTRAL, ""
+    home = _parse_non_negative_int(score_ft_home)
+    away = _parse_non_negative_int(score_ft_away)
+    if home is None or away is None:
+        # Fallback: parse "H : A" display string written as final_result.
+        m = re.fullmatch(r"(\d+)\s*:\s*(\d+)", text)
+        if not m:
+            return TEAM_RESULT_NEUTRAL, TEAM_RESULT_NEUTRAL, ""
+        home = int(m.group(1))
+        away = int(m.group(2))
+    if home > away:
+        return TEAM_RESULT_WIN, TEAM_RESULT_LOSE, HAD_RESULT_HOME
+    if home < away:
+        return TEAM_RESULT_LOSE, TEAM_RESULT_WIN, HAD_RESULT_AWAY
+    return TEAM_RESULT_DRAW, TEAM_RESULT_DRAW, HAD_RESULT_DRAW
+
+
 def format_score_pair(home: Any, away: Any, *, match_id: str = "", field: str = "") -> str:
     """
     Format home/away goals. Both NULL -> —. Real 0:0 kept as "0 : 0".
@@ -294,6 +402,12 @@ def _row_to_view(row: Any) -> dict[str, str]:
     def _get(name: str) -> Any:
         return row[name] if name in keys else None
 
+    final_result = format_text_field(_get("final_result"))
+    home_team_result, away_team_result, had_result_side = daily_ft_outcome(
+        final_result if final_result != EMPTY_DISPLAY else None,
+        _get("score_ft_home"),
+        _get("score_ft_away"),
+    )
     return {
         "match_id": match_id,
         "match_date": format_date_display(_get("match_date")),
@@ -306,6 +420,18 @@ def _row_to_view(row: Any) -> dict[str, str]:
         "home_odds": format_odds(row["home_odds"], match_id=match_id, field="home_odds"),
         "draw_odds": format_odds(row["draw_odds"], match_id=match_id, field="draw_odds"),
         "away_odds": format_odds(row["away_odds"], match_id=match_id, field="away_odds"),
+        "pred_home_odds": format_odds(
+            _get("pred_home_odds"), match_id=match_id, field="pred_home_odds"
+        ),
+        "pred_draw_odds": format_odds(
+            _get("pred_draw_odds"), match_id=match_id, field="pred_draw_odds"
+        ),
+        "pred_away_odds": format_odds(
+            _get("pred_away_odds"), match_id=match_id, field="pred_away_odds"
+        ),
+        "home_odds_diff": format_text_field(_get("home_odds_diff")),
+        "draw_odds_diff": format_text_field(_get("draw_odds_diff")),
+        "away_odds_diff": format_text_field(_get("away_odds_diff")),
         "score_ht": format_score_pair(
             _get("score_ht_home"), _get("score_ht_away"), match_id=match_id, field="score_ht"
         ),
@@ -315,10 +441,16 @@ def _row_to_view(row: Any) -> dict[str, str]:
         "score_ft": format_score_pair(
             _get("score_ft_home"), _get("score_ft_away"), match_id=match_id, field="score_ft"
         ),
+        "half_time_result": format_text_field(_get("half_time_result")),
+        "final_result": final_result,
         "score_pen": format_score_pair(
             _get("score_pen_home"), _get("score_pen_away"), match_id=match_id, field="score_pen"
         ),
         "result_status": format_text_field(_get("result_status")),
+        # UI-only; not layout/export columns.
+        "home_team_result": home_team_result,
+        "away_team_result": away_team_result,
+        "had_result_side": had_result_side,
     }
 
 
@@ -433,10 +565,12 @@ def _build_where_and_params(
     q: str,
     status: str,
     search_keys: list[str] | None,
+    hide_finished: bool = True,
 ) -> tuple[str, list[Any], bool]:
     """
     Shared WHERE for filtered SELECT on soccer_daily only.
-    Filter = optional date + search + status (status SQL only when mapping connected).
+    Filter = optional date + search + status (status SQL only when mapping connected)
+    + optional hide-finished (final_result non-empty, including 失效).
     match_date=None means all soccer_daily rows (no date clause).
     """
     clauses: list[str] = []
@@ -456,6 +590,12 @@ def _build_where_and_params(
             clauses.append(f"match_status IN ({placeholders})")
             params.extend(status_values)
         status_applied = True
+
+    if hide_finished:
+        # Finished = official FT/void written back as final_result (incl. 失效).
+        clauses.append(
+            "(final_result IS NULL OR trim(CAST(final_result AS TEXT)) = '')"
+        )
 
     needle = (q or "").strip().lower()
     if needle:
@@ -481,11 +621,13 @@ def fetch_matches_filtered(
     status: str = DEFAULT_STATUS_FILTER,
     sort_specs: list[tuple[str, str]] | None = None,
     search_keys: list[str] | None = None,
+    hide_finished: bool = True,
 ) -> MatchListResult:
     """
     Return ALL soccer_daily matches for the current filter.
     match_date=None skips date filter (all-matches mode). Never reads footylogic_*.
     No per-page LIMIT. n is the 1-based cursor for UI "N / total_count".
+    hide_finished=True excludes rows with non-empty final_result.
     """
     if not db_path.is_file():
         raise SoccerDataError(f"soccer database file not found: {db_path}")
@@ -493,11 +635,13 @@ def fetch_matches_filtered(
     q_text = (q or "").strip()
     status_text = normalize_status_filter(status)
     all_mode = match_date is None
+    hide = bool(hide_finished)
     where_sql, where_params, status_applied = _build_where_and_params(
         match_date=match_date,
         q=q_text,
         status=status_text,
         search_keys=search_keys,
+        hide_finished=hide,
     )
     order_sql = _build_order_clause(sort_specs)
 
@@ -532,6 +676,7 @@ def fetch_matches_filtered(
         status=status_text,
         status_filter_applied=status_applied,
         all_matches=all_mode,
+        hide_finished=hide,
     )
 
 

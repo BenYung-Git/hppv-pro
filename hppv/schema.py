@@ -231,6 +231,13 @@ SOCCER_DAILY_COLUMNS: tuple[str, ...] = (
     "away_odds",
     "odds_status",
     "odds_fetched_at",
+    # Predicted HAD + diffs (nullable). Diff text from shared compute_odds_diff.
+    "pred_home_odds",
+    "pred_draw_odds",
+    "pred_away_odds",
+    "home_odds_diff",
+    "draw_odds_diff",
+    "away_odds_diff",
     # Official result fields (nullable).
     # result_fetched_at: update only after a per-match official result is validated and
     # committed; never on odds-only updates, init, filter/search, or failed/rollback paths.
@@ -243,6 +250,9 @@ SOCCER_DAILY_COLUMNS: tuple[str, ...] = (
     "score_ft_away",
     "score_pen_home",
     "score_pen_away",
+    # Display strings aligned with history format_score_pair / 失效.
+    "half_time_result",
+    "final_result",
     "result_status",
     "result_fetched_at",
     "created_at",
@@ -261,6 +271,14 @@ SOCCER_DAILY_ADDITIVE_COLUMNS: tuple[tuple[str, str], ...] = (
     ("score_pen_away", "INTEGER"),
     ("result_status", "TEXT"),
     ("result_fetched_at", "TEXT"),
+    ("pred_home_odds", "REAL"),
+    ("pred_draw_odds", "REAL"),
+    ("pred_away_odds", "REAL"),
+    ("home_odds_diff", "TEXT"),
+    ("draw_odds_diff", "TEXT"),
+    ("away_odds_diff", "TEXT"),
+    ("half_time_result", "TEXT"),
+    ("final_result", "TEXT"),
 )
 
 
@@ -283,6 +301,12 @@ def soccer_daily_schema_sql() -> str:
             away_odds REAL,
             odds_status TEXT,
             odds_fetched_at TEXT,
+            pred_home_odds REAL,
+            pred_draw_odds REAL,
+            pred_away_odds REAL,
+            home_odds_diff TEXT,
+            draw_odds_diff TEXT,
+            away_odds_diff TEXT,
             score_ht_home INTEGER,
             score_ht_away INTEGER,
             score_2h_home INTEGER,
@@ -291,6 +315,8 @@ def soccer_daily_schema_sql() -> str:
             score_ft_away INTEGER,
             score_pen_home INTEGER,
             score_pen_away INTEGER,
+            half_time_result TEXT,
+            final_result TEXT,
             result_status TEXT,
             result_fetched_at TEXT,
             created_at TEXT NOT NULL,
@@ -450,8 +476,9 @@ SOCCER_DAILY_REMOVED_COLUMNS: tuple[str, ...] = (
 
 def soccer_daily_removed_schema_sql() -> str:
     """
-    Tombstone for soccer_daily rows removed after successful official-result
-    history write. Update-matches must skip re-inserting these match_ids.
+    Historical tombstone table. New confirmed-FT/void flow retains soccer_daily
+    rows and does not write here; existing tombstones still block re-insert on
+    update-matches when overwrite=False.
     """
     return dedent(
         """

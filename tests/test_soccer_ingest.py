@@ -13,6 +13,7 @@ from hppv.soccer_ingest import (
     format_hkt_display,
     get_last_success_at,
     ingest_matches_and_odds,
+    kickoff_has_started,
     parse_kickoff_hkt,
     parse_matches_payload,
     update_odds_for_existing_matches,
@@ -108,6 +109,31 @@ def test_kickoff_hkt_and_ac2_preserved(tmp_path: Path) -> None:
         assert format_hkt_display(get_last_success_at(db)) == "2026-11-04 18:00:00"
 
 
+def test_matches_ingest_freezes_odds_after_kickoff(tmp_path: Path) -> None:
+    db = tmp_path / "soccer.sqlite3"
+    init_soccer_db(db)
+    ingest_matches_and_odds(
+        db,
+        {"data": {"matches": [_match(mid="M1", odds=("1.50", "3.50", "2.50"), home="原主")]}},
+        now_utc="2026-11-04T10:00:00+00:00",
+    )
+    r = ingest_matches_and_odds(
+        db,
+        {"data": {"matches": [_match(mid="M1", odds=("9.99", "8.88", "7.77"), home="新主")]}},
+        now_utc="2026-11-04T12:30:00+00:00",  # after kickoff 20:00+08
+    )
+    assert r.updated == 1
+    with get_connection(db) as conn:
+        row = conn.execute(
+            "SELECT home_team, home_odds, draw_odds, away_odds FROM soccer_daily WHERE match_id='M1'"
+        ).fetchone()
+    assert row["home_team"] == "新主"
+    # _match odds tuple is (H, A, D)
+    assert float(row["home_odds"]) == pytest.approx(1.5)
+    assert float(row["draw_odds"]) == pytest.approx(2.5)
+    assert float(row["away_odds"]) == pytest.approx(3.5)
+
+
 def test_upsert_preserves_created_and_odds_when_incomplete(tmp_path: Path) -> None:
     db = tmp_path / "soccer.sqlite3"
     init_soccer_db(db)
@@ -169,10 +195,22 @@ def test_old_matches_not_deleted(tmp_path: Path) -> None:
     assert ids == {"KEEP", "NEW"}
 
 
+def test_kickoff_has_started_boundary() -> None:
+    ko = "2026-11-04T20:00:00+08:00"
+    assert kickoff_has_started(ko, now="2026-11-04T11:59:59+00:00") is False
+    assert kickoff_has_started(ko, now="2026-11-04T12:00:00+00:00") is True
+    assert kickoff_has_started(None, now="2026-11-04T12:00:00+00:00") is False
+
+
 def test_update_odds_existing_only_skips_unknown(tmp_path: Path) -> None:
     db = tmp_path / "soccer.sqlite3"
     init_soccer_db(db)
-    ingest_matches_and_odds(db, {"data": {"matches": [_match(mid="M1", odds=("1.50", "3.50", "2.50"))]}})
+    # now before kickoff 20:00+08 so odds may still update.
+    ingest_matches_and_odds(
+        db,
+        {"data": {"matches": [_match(mid="M1", odds=("1.50", "3.50", "2.50"))]}},
+        now_utc="2026-11-04T10:00:00+00:00",
+    )
     payload = {
         "data": {
             "matches": [
@@ -182,14 +220,15 @@ def test_update_odds_existing_only_skips_unknown(tmp_path: Path) -> None:
         }
     }
     r = update_odds_for_existing_matches(
-        db, payload, now_utc="2026-11-04T12:00:00+00:00"
+        db, payload, now_utc="2026-11-04T11:00:00+00:00"
     )
     assert r.code == "success"
     assert r.updated == 1
     assert r.inserted == 0
     assert r.skipped_missing == 1
+    assert r.skipped_after_kickoff == 0
     assert r.results_applied is False
-    assert get_last_success_at(db, REQUEST_KEY_UPDATE_ODDS_AND_RESULTS) == "2026-11-04T12:00:00+00:00"
+    assert get_last_success_at(db, REQUEST_KEY_UPDATE_ODDS_AND_RESULTS) == "2026-11-04T11:00:00+00:00"
     with get_connection(db) as conn:
         row = conn.execute("SELECT home_odds, match_code FROM soccer_daily WHERE match_id='M1'").fetchone()
         assert row["home_odds"] == 1.8
@@ -198,10 +237,42 @@ def test_update_odds_existing_only_skips_unknown(tmp_path: Path) -> None:
         assert missing is None
 
 
+def test_update_odds_after_kickoff_downloads_but_does_not_write(tmp_path: Path) -> None:
+    db = tmp_path / "soccer.sqlite3"
+    init_soccer_db(db)
+    ingest_matches_and_odds(
+        db,
+        {"data": {"matches": [_match(mid="M1", odds=("1.50", "3.50", "2.50"))]}},
+        now_utc="2026-11-04T10:00:00+00:00",
+    )
+    r = update_odds_for_existing_matches(
+        db,
+        {"data": {"matches": [_match(mid="M1", odds=("9.99", "8.88", "7.77"))]}},
+        now_utc="2026-11-04T12:00:00+00:00",  # == kickoff 20:00+08
+    )
+    assert r.code == "success"
+    assert r.updated == 0
+    assert r.skipped_after_kickoff == 1
+    assert get_last_success_at(db, REQUEST_KEY_UPDATE_ODDS_AND_RESULTS) == "2026-11-04T12:00:00+00:00"
+    with get_connection(db) as conn:
+        row = conn.execute(
+            "SELECT home_odds, draw_odds, away_odds, odds_fetched_at FROM soccer_daily WHERE match_id='M1'"
+        ).fetchone()
+    # _match odds tuple is (H, A, D)
+    assert float(row["home_odds"]) == pytest.approx(1.5)
+    assert float(row["draw_odds"]) == pytest.approx(2.5)
+    assert float(row["away_odds"]) == pytest.approx(3.5)
+    assert row["odds_fetched_at"] == "2026-11-04T10:00:00+00:00"
+
+
 def test_update_odds_all_missing_does_not_update_sync(tmp_path: Path) -> None:
     db = tmp_path / "soccer.sqlite3"
     init_soccer_db(db)
-    r = update_odds_for_existing_matches(db, {"data": {"matches": [_match(mid="X")]}})
+    r = update_odds_for_existing_matches(
+        db,
+        {"data": {"matches": [_match(mid="X")]}},
+        now_utc="2026-11-04T11:00:00+00:00",
+    )
     assert r.code == "skipped_no_existing"
     assert get_last_success_at(db, REQUEST_KEY_UPDATE_ODDS_AND_RESULTS) is None
 
