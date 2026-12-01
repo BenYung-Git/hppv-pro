@@ -1,0 +1,197 @@
+/**
+ * Shared layout-settings panel chrome (daily + live analysis + other hosts).
+ * Host root must include class `hppv-layout-host`.
+ */
+.hppv-layout-host {
+  --racing-green: #1b7a3d;
+  --racing-green-bg: #e8f6ee;
+  /* Canonical zebra; legacy names alias for gradual migration.
+     Soccer daily+history share one page → separate daily/history vars. */
+  --hppv-layout-zebra: #f4f6f9;
+  --hppv-layout-zebra-daily: var(--hppv-layout-zebra);
+  --hppv-layout-zebra-history: var(--hppv-layout-zebra);
+  --racing-layout-zebra: var(--hppv-layout-zebra);
+  --soccer-layout-zebra: var(--hppv-layout-zebra-daily);
+  --soccer-history-zebra: var(--hppv-layout-zebra-history);
+}
+
+.hppv-layout-host .matches-layout-toast {
+  display: none;
+  margin: 0 0 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #e8f5e9;
+  color: #1b5e20;
+  font-weight: 600;
+  font-size: 13px;
+}
+.hppv-layout-host .matches-layout-toast.show {
+  display: block;
+}
+
+.hppv-layout-host .matches-layout-mode {
+  background: #fff;
+  border: 1px solid #dbe3ef;
+  border-radius: 10px;
+  padding: 0 0 12px;
+}
+.hppv-layout-host .layout-mode-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 8;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 12px 14px;
+  margin: 0;
+  background: #fff;
+  border-bottom: 1px solid #dbe3ef;
+  border-radius: 10px 10px 0 0;
+  box-shadow: 0 1px 0 rgba(31, 61, 102, 0.06);
+}
+.hppv-layout-host .layout-mode-toolbar h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  color: #1f3d66;
+}
+.hppv-layout-host .layout-mode-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.hppv-layout-host .layout-mode-body {
+  padding: 12px 14px 0;
+  overflow-x: auto;
+}
+.hppv-layout-host .layout-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.hppv-layout-host .layout-section-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #1f3d66;
+}
+.hppv-layout-host .layout-table-badge {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--racing-green-bg);
+  color: var(--racing-green);
+  border: 1px solid #b7dfc4;
+  font-weight: 700;
+  font-size: 13px;
+}
+.hppv-layout-host .layout-zebra-row,
+.hppv-layout-host .layout-typo-row,
+.hppv-layout-host .layout-cols-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.hppv-layout-host .layout-zebra-controls,
+.hppv-layout-host .layout-typo-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+}
+.hppv-layout-host .layout-typo-controls select {
+  min-width: 9rem;
+  font-size: 13px;
+  padding: 6px 8px;
+  border: 1px solid #dbe3ef;
+  border-radius: 6px;
+  background: #fff;
+  color: #1f3d66;
+}
+.hppv-layout-host .layout-table-wrap {
+  overflow-x: auto;
+  border: 1px solid #dbe3ef;
+  border-radius: 10px;
+  background: #fff;
+}
+.hppv-layout-host table.layout-cols {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 720px;
+}
+.hppv-layout-host table.layout-cols th,
+.hppv-layout-host table.layout-cols td {
+  border: 1px solid #d5deea;
+  padding: 8px 10px;
+  vertical-align: middle;
+}
+.hppv-layout-host table.layout-cols thead th {
+  background: #eef3fb;
+  font-weight: 700;
+}
+.hppv-layout-host table.layout-cols tbody tr.layout-zebra {
+  background: var(--hppv-layout-zebra, #f4f6f9);
+}
+.hppv-layout-host .layout-width-input {
+  width: 72px;
+  padding: 6px 8px;
+  border: 1px solid #dbe3ef;
+  border-radius: 6px;
+}
+.hppv-layout-host .layout-width-input.invalid {
+  border-color: #c0392b;
+  background: #fdeeee;
+}
+.hppv-layout-host .drag-handle {
+  cursor: grab;
+  user-select: none;
+  color: #7a8aa0;
+  font-weight: 700;
+}
+.hppv-layout-host .hint {
+  margin: 8px 0 0;
+  color: #5a6878;
+}
+.hppv-layout-host .layout-mode-actions .icon-btn {
+  border: 1px solid #dbe3ef;
+  background: #fff;
+  border-radius: 6px;
+  padding: 6px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  color: #1f3d66;
+  position: relative;
+}
+.hppv-layout-host .layout-mode-actions .icon-btn svg {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+  display: block;
+}
+.hppv-layout-host .icon-btn.layout-save {
+  border-color: #b7dfc4;
+  color: var(--racing-green);
+}
+.hppv-layout-host .layout-mode-actions .btn-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

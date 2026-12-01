@@ -7,17 +7,19 @@ from unittest.mock import patch
 
 import pytest
 
-from hppv.soccer_db import init_soccer_db
+from hppv.soccer_db import get_connection, init_soccer_db, table_exists
 from hppv.soccer_graphql import SoccerGraphQLSendResult
 from hppv.soccer_ingest import IngestResult
 from hppv.soccer_task_scheduler import (
     STATUS_FAILED,
     STATUS_SUCCESS,
     UpdateMatchesScheduler,
+    ensure_task_settings_table,
     get_update_matches_state,
     restore_update_matches_on_startup,
     save_update_matches_settings,
 )
+from hppv.schema import SOCCER_TASK_SETTINGS_TABLE
 
 
 @pytest.fixture()
@@ -243,3 +245,36 @@ def test_year_interval_timer_delay_capped(soccer_db: Path) -> None:
         assert (nxt - datetime.now(timezone.utc)) > timedelta(days=300)
     finally:
         sched.stop()
+
+
+def test_hot_path_ensure_skips_full_init_and_translation_seed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """get_task_state / _upsert must not call init_soccer_db or touch translations."""
+    db = tmp_path / "hot_path.sqlite3"
+    monkeypatch.setattr(
+        "hppv.soccer_db.init_soccer_db",
+        lambda *_a, **_k: (_ for _ in ()).throw(
+            AssertionError("init_soccer_db must not run on task hot path")
+        ),
+    )
+    monkeypatch.setattr(
+        "hppv.translations.seed_initial_translations",
+        lambda *_a, **_k: (_ for _ in ()).throw(
+            AssertionError("seed_initial_translations must not run on task hot path")
+        ),
+    )
+    monkeypatch.setattr(
+        "hppv.translations.apply_seed_label_renames",
+        lambda *_a, **_k: (_ for _ in ()).throw(
+            AssertionError("apply_seed_label_renames must not run on task hot path")
+        ),
+    )
+
+    ensure_task_settings_table(db)
+    state = get_update_matches_state(db)
+    assert state.enabled is False
+
+    with get_connection(db) as conn:
+        assert table_exists(conn, SOCCER_TASK_SETTINGS_TABLE)
+        assert not table_exists(conn, "translations")

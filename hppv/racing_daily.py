@@ -5,11 +5,15 @@ from __future__ import annotations
 import math
 import re
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from hppv.db import _RACE_RECORD_DATE_ORDER_EXPR, get_connection
 from hppv.display_format import EMPTY_DISPLAY, format_date_display, format_field_display
+
+HKT = ZoneInfo("Asia/Hong_Kong")
 from hppv.racing_history import (
     DEFAULT_HISTORY_SEARCH_OP,
     HISTORY_SEARCH_OP_APPROX,
@@ -174,6 +178,7 @@ class RacingDailyMeeting:
 class RacingDailyRaceCard:
     race_no: int
     horse_count: int
+    post_time: str = ""  # HH:MM from racecard_race_info when available
 
 
 @dataclass(frozen=True, slots=True)
@@ -528,11 +533,17 @@ def list_meeting_races(
     with get_connection(db_path) as conn:
         rows = conn.execute(
             """
-            SELECT race_no, COUNT(*) AS c
-            FROM racecard_starters
-            WHERE race_date = ? AND racecourse = ?
-            GROUP BY race_no
-            ORDER BY CAST(race_no AS INTEGER) ASC, race_no ASC
+            SELECT s.race_no AS race_no,
+                   COUNT(*) AS c,
+                   MAX(ri.post_time) AS post_time
+            FROM racecard_starters s
+            LEFT JOIN racecard_race_info ri
+              ON ri.race_date = s.race_date
+             AND ri.racecourse = s.racecourse
+             AND ri.race_no = s.race_no
+            WHERE s.race_date = ? AND s.racecourse = ?
+            GROUP BY s.race_no
+            ORDER BY CAST(s.race_no AS INTEGER) ASC, s.race_no ASC
             """,
             (race_date, racecourse),
         ).fetchall()
@@ -542,8 +553,55 @@ def list_meeting_races(
             rn = int(r["race_no"])
         except (TypeError, ValueError):
             continue
-        out.append(RacingDailyRaceCard(race_no=rn, horse_count=int(r["c"] or 0)))
+        out.append(
+            RacingDailyRaceCard(
+                race_no=rn,
+                horse_count=int(r["c"] or 0),
+                post_time=str(r["post_time"] or "").strip(),
+            )
+        )
     return out
+
+
+def _parse_meeting_post_datetime(
+    race_date: str, post_time: str
+) -> datetime | None:
+    """Combine racecard race_date (YYYY/MM/DD) + post_time (HH:MM) → aware HKT."""
+    date_txt = str(race_date or "").strip().replace("-", "/")
+    time_txt = str(post_time or "").strip()
+    if not date_txt or not time_txt:
+        return None
+    m = re.fullmatch(r"(\d{1,2}):(\d{2})", time_txt)
+    if not m:
+        return None
+    try:
+        y, mo, d = (int(x) for x in date_txt.split("/"))
+        hh, mm = int(m.group(1)), int(m.group(2))
+        return datetime(y, mo, d, hh, mm, tzinfo=HKT)
+    except (TypeError, ValueError):
+        return None
+
+
+def pick_default_unstarted_race_no(
+    races: list[RacingDailyRaceCard],
+    *,
+    race_date: str,
+    now: datetime | None = None,
+) -> int | None:
+    """
+    Default live-analysis race: first race of the meeting whose post_time
+    is still in the future (now < post). If all started / unknown → first race.
+    """
+    if not races:
+        return None
+    now_hkt = now.astimezone(HKT) if now is not None else datetime.now(HKT)
+    if now_hkt.tzinfo is None:
+        now_hkt = now_hkt.replace(tzinfo=HKT)
+    for card in races:
+        post_dt = _parse_meeting_post_datetime(race_date, card.post_time)
+        if post_dt is not None and now_hkt < post_dt:
+            return card.race_no
+    return races[0].race_no
 
 
 def _build_race_summary(row: Any | None, meeting: RacingDailyMeeting, race_no: int) -> dict[str, str]:
@@ -589,8 +647,12 @@ def fetch_racing_daily_race(
     race_date: str | None = None,
     racecourse: str | None = None,
     sort_specs: list[tuple[str, str]] | None = None,
+    exclude_reserve: bool = False,
 ) -> RacingDailyRaceView:
-    """One meeting + one race: all starters (no search/pager)."""
+    """One meeting + one race: starters (no search/pager).
+
+    exclude_reserve=True → hide 後備='是' (live analysis default).
+    """
     # Ensure starters columns exist before SELECT (new derived cols via ALTER).
     from hppv.racing_download import RacingDownloadError, ensure_racecard_db
 
@@ -639,6 +701,8 @@ def fetch_racing_daily_race(
     select_cols = ", ".join(f"{expr} AS {key}" for key, expr in _DAILY_COL_SQL.items())
     where_sql = " WHERE s.race_date = ? AND s.racecourse = ? AND s.race_no = ?"
     params: list[Any] = [meeting.race_date, meeting.racecourse, selected]
+    if exclude_reserve:
+        where_sql += ' AND IFNULL(s."後備", \'否\') != \'是\''
 
     with get_connection(db_path) as conn:
         info = conn.execute(

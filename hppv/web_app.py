@@ -124,6 +124,7 @@ from hppv.shared_layout import (
     LAYOUT_KEY_RACING_DAILY,
     LAYOUT_KEY_RACING_DRAW_STATISTICS,
     LAYOUT_KEY_RACING_HISTORY,
+    LAYOUT_KEY_RACING_LIVE_ANALYSIS,
     LAYOUT_KEY_RACING_STANDARD_TIMES,
     SPORT_RACING,
     SPORT_SOCCER,
@@ -355,6 +356,28 @@ def api_debug_web_app_info() -> Any:
 @app.context_processor
 def inject_web_build_tag() -> dict[str, str]:
     return {"web_build_tag": WEB_BUILD_TAG}
+
+
+@app.context_processor
+def inject_list_typography() -> dict[str, Any]:
+    """Shared list font family/size for all soccer + racing Records lists."""
+    from hppv.ui_list_typography import (
+        list_font_family_options_public,
+        list_font_size_options_public,
+        require_ui_list_typography,
+    )
+
+    try:
+        typo = require_ui_list_typography()
+    except Exception:
+        from hppv.ui_list_typography import default_ui_list_typography
+
+        typo = default_ui_list_typography()
+    return {
+        "list_typography": typo,
+        "list_font_family_options": list_font_family_options_public(),
+        "list_font_size_options": list_font_size_options_public(),
+    }
 
 
 @app.context_processor
@@ -871,26 +894,50 @@ _RACING_INFO_TABS = frozenset(
 
 @app.get("/racing/live-analysis")
 def racing_live_analysis() -> str:
-    """Live racing analysis shell: active meeting 賽日／場地 + race chips."""
-    from hppv.racing_daily import list_meeting_races, resolve_active_meeting
+    """Live racing analysis: independent layout + race list (same rows as daily)."""
+    from hppv.racing_daily import (
+        list_meeting_races,
+        pick_default_unstarted_race_no,
+        resolve_active_meeting,
+    )
+
+    layout_error = ""
+    try:
+        live_layout = require_layout_settings(
+            SPORT_RACING, LAYOUT_KEY_RACING_LIVE_ANALYSIS
+        )
+    except SharedLayoutError as e:
+        live_layout = _layout_error_shell()
+        layout_error = e.code
 
     meeting = resolve_active_meeting(DB_PATH)
-    race_nos: list[int] = []
+    races = []
     if meeting is not None:
-        race_nos = [
-            r.race_no
-            for r in list_meeting_races(
-                DB_PATH, race_date=meeting.race_date, racecourse=meeting.racecourse
-            )
-        ]
-    selected_race_no = race_nos[0] if race_nos else None
+        races = list_meeting_races(
+            DB_PATH, race_date=meeting.race_date, racecourse=meeting.racecourse
+        )
+    selected_race_no = (
+        pick_default_unstarted_race_no(races, race_date=meeting.race_date)
+        if meeting is not None
+        else None
+    )
     return render_template(
         "racing_live_analysis.html",
         race_date=(meeting.race_date if meeting else "—"),
+        race_date_iso=(meeting.race_date_iso if meeting else ""),
         racecourse_name=(meeting.racecourse_name if meeting else "—"),
         racecourse=(meeting.racecourse if meeting else ""),
-        race_nos=race_nos,
+        races=[{"race_no": r.race_no, "horse_count": r.horse_count, "post_time": r.post_time} for r in races],
+        race_nos=[r.race_no for r in races],
         selected_race_no=selected_race_no,
+        live_layout_settings=live_layout,
+        live_layout_catalog=shared_catalog_public(
+            SPORT_RACING, LAYOUT_KEY_RACING_LIVE_ANALYSIS
+        ),
+        live_layout_error=layout_error,
+        layout_zebra_colors=list(ZEBRA_COLORS),
+        horse_form_limit=DEFAULT_HORSE_FORM_LIMIT,
+        horse_form_limit_options=list(HORSE_FORM_LIMIT_OPTIONS),
     )
 
 
@@ -962,6 +1009,8 @@ def racing_info() -> str:
             SPORT_RACING, LAYOUT_KEY_RACING_DRAW_STATISTICS
         ),
         layout_zebra_colors=list(ZEBRA_COLORS),
+        layout_width_min=COLUMN_WIDTH_MIN,
+        layout_width_max=COLUMN_WIDTH_MAX,
         racing_layout_error=racing_layout_error,
         racing_daily_layout_error=racing_daily_layout_error,
         racing_std_layout_error=racing_std_layout_error,
@@ -1243,14 +1292,15 @@ def api_racing_history_export() -> Any:
         return jsonify({"ok": False, "error": "export_failed"}), 500
 
 
-def _records_racing_daily() -> Any:
-    """Racecard daily view. Adapter for shared /api/records."""
+def _records_racing_daily_like(*, layout_key: str) -> Any:
+    """Shared racecard race list adapter (daily + live analysis)."""
     from hppv.racing_daily import (
         RacingDailyError,
         RacingDailySearchError,
         fetch_racing_daily_race,
         list_available_race_dates,
         parse_racing_daily_sort_param,
+        pick_default_unstarted_race_no,
     )
     from hppv.racing_layout import (
         racing_daily_sort_specs_from_layout,
@@ -1266,23 +1316,40 @@ def _records_racing_daily() -> Any:
                 race_no = int(race_no_raw)
             except (TypeError, ValueError):
                 return jsonify({"ok": False, "error": "invalid_race_no"}), 400
-        layout = require_layout_settings(SPORT_RACING, LAYOUT_KEY_RACING_DAILY)
+        layout = require_layout_settings(SPORT_RACING, layout_key)
         sort_specs = parse_racing_daily_sort_param(request.args.get("sort"))
         if sort_specs is None:
             sort_specs = racing_daily_sort_specs_from_layout(layout)
+        # Live analysis: hide reserve (後備=是) by default.
+        exclude_reserve = layout_key == LAYOUT_KEY_RACING_LIVE_ANALYSIS
         result = fetch_racing_daily_race(
             DB_PATH,
             race_no=race_no,
             race_date=race_date,
             racecourse=racecourse,
             sort_specs=sort_specs,
+            exclude_reserve=exclude_reserve,
         )
+        # Live analysis: when race_no omitted, prefer first unstarted race.
+        if race_no is None and layout_key == LAYOUT_KEY_RACING_LIVE_ANALYSIS:
+            picked = pick_default_unstarted_race_no(
+                result.races, race_date=result.meeting.race_date
+            )
+            if picked is not None and picked != result.selected_race_no:
+                result = fetch_racing_daily_race(
+                    DB_PATH,
+                    race_no=picked,
+                    race_date=race_date or result.meeting.race_date_iso,
+                    racecourse=racecourse or result.meeting.racecourse,
+                    sort_specs=sort_specs,
+                    exclude_reserve=True,
+                )
         meeting = result.meeting
         return jsonify(
             {
                 "ok": True,
                 "sport": SPORT_RACING,
-                "layout_key": LAYOUT_KEY_RACING_DAILY,
+                "layout_key": layout_key,
                 "source": "racecard_starters",
                 "join": "racecard_race_info",
                 "db": str(DB_PATH),
@@ -1297,7 +1364,11 @@ def _records_racing_daily() -> Any:
                 },
                 "meetings": list_available_race_dates(DB_PATH),
                 "races": [
-                    {"race_no": r.race_no, "horse_count": r.horse_count}
+                    {
+                        "race_no": r.race_no,
+                        "horse_count": r.horse_count,
+                        "post_time": r.post_time,
+                    }
                     for r in result.races
                 ],
                 "selected_race_no": result.selected_race_no,
@@ -1307,9 +1378,7 @@ def _records_racing_daily() -> Any:
                 "sort": result.sort,
                 "field_keys": list(result.field_keys),
                 "layout_settings": layout,
-                "catalog": shared_catalog_public(
-                    SPORT_RACING, LAYOUT_KEY_RACING_DAILY
-                ),
+                "catalog": shared_catalog_public(SPORT_RACING, layout_key),
             }
         )
     except SharedLayoutError as e:
@@ -1322,8 +1391,20 @@ def _records_racing_daily() -> Any:
             body["detail"] = e.detail
         return jsonify(body), 400
     except Exception as e:
-        logging.getLogger(__name__).exception("racing daily list failed: %s", e)
+        logging.getLogger(__name__).exception(
+            "racing records list failed layout_key=%s: %s", layout_key, e
+        )
         return jsonify({"ok": False, "error": "read_failed"}), 500
+
+
+def _records_racing_daily() -> Any:
+    """Racecard daily view. Adapter for shared /api/records."""
+    return _records_racing_daily_like(layout_key=LAYOUT_KEY_RACING_DAILY)
+
+
+def _records_racing_live_analysis() -> Any:
+    """Live racing analysis list (same starters as daily; independent layout)."""
+    return _records_racing_daily_like(layout_key=LAYOUT_KEY_RACING_LIVE_ANALYSIS)
 
 
 @app.post("/api/racing/daily-export")
@@ -2519,6 +2600,7 @@ _RECORDS_HANDLERS: dict[tuple[str, str], Any] = {
     (SPORT_SOCCER, LAYOUT_KEY_DAILY_MATCHES): _records_soccer_daily_matches,
     (SPORT_SOCCER, LAYOUT_KEY_MATCH_HISTORY): _records_soccer_match_history,
     (SPORT_RACING, LAYOUT_KEY_RACING_DAILY): _records_racing_daily,
+    (SPORT_RACING, LAYOUT_KEY_RACING_LIVE_ANALYSIS): _records_racing_live_analysis,
     (SPORT_RACING, LAYOUT_KEY_RACING_HISTORY): _records_racing_history,
     (SPORT_RACING, LAYOUT_KEY_RACING_STANDARD_TIMES): _records_racing_standard_times,
     (SPORT_RACING, LAYOUT_KEY_RACING_DRAW_STATISTICS): _records_racing_draw_statistics,
@@ -2543,6 +2625,47 @@ def api_records(sport: str, layout_key: str) -> Any:
             }
         ), 400
     return handler()
+
+
+@app.route("/api/ui/list-typography", methods=["GET", "POST"])
+def api_ui_list_typography() -> Any:
+    """Cross-sport shared list font family + size (2 fields)."""
+    from hppv.ui_list_typography import (
+        UiListTypographyError,
+        list_font_family_options_public,
+        list_font_size_options_public,
+        require_ui_list_typography,
+        save_ui_list_typography,
+    )
+
+    if request.method == "GET":
+        try:
+            typo = require_ui_list_typography()
+        except UiListTypographyError as e:
+            return jsonify({"ok": False, "error": e.code, "detail": e.detail}), 400
+        return jsonify(
+            {
+                "ok": True,
+                "list_typography": typo,
+                "font_family_options": list_font_family_options_public(),
+                "font_size_options": list_font_size_options_public(),
+            }
+        )
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"ok": False, "error": "invalid_settings"}), 400
+    raw = data.get("list_typography")
+    if not isinstance(raw, dict):
+        raw = data
+    try:
+        saved = save_ui_list_typography(raw)
+    except UiListTypographyError as e:
+        return jsonify({"ok": False, "error": e.code, "detail": e.detail}), 400
+    except Exception as e:
+        logging.getLogger(__name__).exception("list typography save failed: %s", e)
+        return jsonify({"ok": False, "error": "save_failed"}), 500
+    return jsonify({"ok": True, "list_typography": saved})
 
 
 @app.route("/api/layout/<sport>/<layout_key>", methods=["GET", "POST"])

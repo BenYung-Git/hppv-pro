@@ -1,0 +1,24 @@
+/**
+ * Shared Records List typography (soccer + racing).
+ * Values come from :root CSS variables set by the server / layout editor.
+ */
+:root {
+  --hppv-list-font-family: "Microsoft JhengHei", Arial, sans-serif;
+  --hppv-list-font-size: 13px;
+}
+
+/* Product lists only — not settings/tx tables or layout-cols editor grids.
+   Prefer both classes (`matches history-table`) as alias during chrome unify. */
+table.history-table,
+table.matches {
+  font-family: var(--hppv-list-font-family);
+  font-size: var(--hppv-list-font-size);
+}
+
+table.history-table th,
+table.history-table td,
+table.matches th,
+table.matches td {
+  font-family: inherit;
+  font-size: inherit;
+}

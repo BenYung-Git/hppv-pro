@@ -4,8 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}HPPV Web{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('hppv_web_static', filename='hppv_list_typography.css') }}">
   <style>
-    :root { color-scheme: light; }
+    :root {
+      color-scheme: light;
+      --hppv-list-font-family: {{ list_typography.list_font_family }};
+      --hppv-list-font-size: {{ list_typography.list_font_size }};
+    }
     body { margin: 0; font-family: "Microsoft JhengHei", Arial, sans-serif; background: #f5f7fb; color: #1d2a3a; }
     header { background: #1f3d66; color: #fff; padding: 14px 20px; }
     nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }

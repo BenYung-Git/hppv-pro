@@ -1,7 +1,8 @@
 /**
  * Shared records main-UI chrome (baseline: soccer match history).
  * Used by soccer daily, soccer history, and racing history.
- * Racing daily keeps its race-card shell and does not use this chrome.
+ * Racing daily keeps its race-card shell extras; toolbar icons still share this chrome.
+ * history-* / matches-* class names are dual-tagged in markup during gradual rename.
  */
 .hppv-records-main .history-toolbar-actions {
   display: inline-flex;
@@ -27,6 +28,25 @@
   width: 22px;
   height: 22px;
   flex: 0 0 auto;
+}
+
+/* Shared prev/next day control (soccer + racing history). */
+.hppv-records-main .date-nav .date-nav-btn {
+  text-decoration: none;
+  color: #1f3d66;
+  background: #fff;
+  border: 1px solid #dbe3ef;
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.hppv-records-main .date-nav .date-nav-btn.is-disabled,
+.hppv-records-main .date-nav .date-nav-btn:disabled {
+  opacity: 0.45;
+  color: #b0b0b0;
+  pointer-events: none;
+  cursor: not-allowed;
 }
 
 /* Shared list header column resize (soccer + racing). */

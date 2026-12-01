@@ -103,7 +103,7 @@
   function applyZebraCss() {
     const id = (layoutSaved && layoutSaved.zebra_color_id) || "default";
     const hit = (ZEBRA_COLORS || []).find(function (z) { return z.id === id; });
-    root.style.setProperty("--racing-layout-zebra", (hit && hit.css) || "#f4f6f9");
+    root.style.setProperty("--hppv-layout-zebra", (hit && hit.css) || "#f4f6f9");
   }
 
   function visibleColumns() {
@@ -118,35 +118,19 @@
     tbody.innerHTML = "";
     const cols = visibleColumns();
     const hr = document.createElement("tr");
-    cols.forEach(function (c) {
-      const th = document.createElement("th");
-      th.dataset.key = c.key;
-      th.textContent = RH.headerLabel(c, COL_LABEL);
-      const w = c.width || 100;
-      th.style.minWidth = w + "px";
-      th.style.width = w + "px";
-      hr.appendChild(th);
-    });
+    RH.appendDataColumnHeaders(hr, cols, COL_LABEL);
     thead.appendChild(hr);
-    RH.bindHeaderClicks({
+    RH.bindListCtrlHeader({
       root: thead,
-      onCycle: function (key) {
-        if (listCtrl) listCtrl.cycleHeaderSort(key);
-      },
-    });
-    RH.bindHeaderResize({
-      root: thead,
+      listCtrl: listCtrl,
       widthMin: WIDTH_MIN,
       widthMax: WIDTH_MAX,
-      onCommit: function (key, width) {
-        if (listCtrl) listCtrl.setColumnWidth(key, width);
-      },
     });
     rows.forEach(function (row, idx) {
       const tr = document.createElement("tr");
       if (layoutSaved && layoutSaved.zebra_enabled && idx % 2 === 1) {
         tr.style.background =
-          getComputedStyle(root).getPropertyValue("--racing-layout-zebra") || "#f4f6f9";
+          getComputedStyle(root).getPropertyValue("--hppv-layout-zebra") || "#f4f6f9";
       }
       cols.forEach(function (c) {
         const td = document.createElement("td");
@@ -240,7 +224,10 @@
     },
   });
 
-  layoutEditor = window.HppvLayoutEditor.create({
+  if (!window.HppvRacingLayoutBridge) {
+    throw new Error("racing draw statistics requires HppvRacingLayoutBridge");
+  }
+  layoutEditor = window.HppvLayoutEditor.create(Object.assign({
     ids: {
       mode: "racing-draw-layout-mode",
       openBtn: "racing-draw-btn-open-layout",
@@ -249,6 +236,8 @@
       colsBody: "racing-draw-layout-cols-body",
       zebraColor: "racing-draw-layout-zebra-color",
       zebraEnable: "racing-draw-layout-zebra-enable",
+      fontFamily: "racing-draw-layout-font-family",
+      fontSize: "racing-draw-layout-font-size",
       status: "racing-draw-layout-status",
       toast: "racing-draw-layout-toast",
       listMode: "racing-draw-list-mode",
@@ -300,7 +289,9 @@
     onAfterSave: async function () {
       await listCtrl.load({ resetPage: true, n: 1 });
     },
-  });
+  }, window.HppvRacingLayoutBridge.typographyEditorFields({
+    initialTypography: {{ list_typography|tojson }},
+  })));
 
   async function ensureLoaded() {
     if (!loaded) {

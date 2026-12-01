@@ -1,6 +1,7 @@
 {# Daily races: race-card browser + shared layout-settings panel. #}
-{% from "macros/layout_icons.html" import icon_horse_history %}
+{% from "macros/layout_icons.html" import icon_horse_history, icon_history_layout, icon_history_export %}
 {% from "macros/layout_settings_panel.html" import layout_settings_panel with context %}
+{% from "macros/export_dialog.html" import export_dialog with context %}
 {% set layout_zebra_colors = layout_zebra_colors if layout_zebra_colors is defined else [] %}
 
 <div class="history-list-mode" id="racing-daily-list-mode">
@@ -12,9 +13,19 @@
           <label class="racing-daily-meeting-label" for="racing-daily-meeting-select">{{ t('racing.daily.date') }}</label>
           <select id="racing-daily-meeting-select" class="racing-daily-meeting-select"
                   aria-label="{{ t('racing.daily.date') }}"></select>
-          <button type="button" class="icon-btn" id="racing-daily-open-layout"
-                  aria-controls="racing-daily-layout-mode" aria-expanded="false">{{ t('racing.daily.layout') }}</button>
-          <button type="button" class="icon-btn" id="racing-daily-btn-open-export">{{ t('racing.daily.export.tip') }}</button>
+          <button type="button" class="icon-btn toolbar-layout-btn toolbar-icon-only" id="racing-daily-open-layout"
+                  aria-controls="racing-daily-layout-mode" aria-expanded="false"
+                  title="{{ t('racing.daily.layout') }}"
+                  aria-label="{{ t('racing.daily.layout') }}">
+            {{ icon_history_layout() }}
+            <span class="btn-label">{{ t('racing.daily.layout') }}</span>
+          </button>
+          <button type="button" class="icon-btn toolbar-icon-only" id="racing-daily-btn-open-export"
+                  title="{{ t('racing.daily.export.tip') }}"
+                  aria-label="{{ t('racing.daily.export.tip') }}">
+            {{ icon_history_export() }}
+            <span class="btn-label">{{ t('racing.daily.export.tip') }}</span>
+          </button>
         </div>
       </div>
     </div>
@@ -25,7 +36,7 @@
   <div class="history-scroll" id="racing-daily-scroll">
     <div class="state-box" id="racing-daily-state">{{ t('racing.daily.loading') }}</div>
     <div class="table-wrap" id="racing-daily-table-wrap" hidden>
-      <table class="history-table" id="racing-daily-table">
+      <table class="matches history-table" id="racing-daily-table">
         <thead id="racing-daily-thead"></thead>
         <tbody id="racing-daily-tbody"></tbody>
       </table>
@@ -50,26 +61,13 @@
   open=false
 ) }}
 
-<div class="export-overlay" id="racing-daily-export-overlay" hidden>
-  <div class="export-dialog" role="dialog" aria-modal="true" aria-labelledby="racing-daily-export-title">
-    <h3 id="racing-daily-export-title">{{ t('racing.daily.export.title') }}</h3>
-    <div class="row">
-      <label for="racing-daily-export-type">{{ t('racing.daily.export.file_type') }}</label>
-      <select id="racing-daily-export-type">
-        <option value="xlsx">XLSX</option>
-        <option value="csv">CSV</option>
-        <option value="pdf">PDF</option>
-        <option value="jpeg">JPEG</option>
-      </select>
-    </div>
-    <div class="row">
-      <label for="racing-daily-export-filename">{{ t('racing.daily.export.filename') }}</label>
-      <input id="racing-daily-export-filename" type="text" value="racing_daily.xlsx">
-    </div>
-    <div class="row">
-      <button type="button" class="icon-btn" id="racing-daily-export-confirm">{{ t('racing.daily.export.confirm') }}</button>
-      <button type="button" class="icon-btn" id="racing-daily-export-cancel">{{ t('racing.daily.export.cancel') }}</button>
-    </div>
-    <p class="muted" id="racing-daily-export-status"></p>
-  </div>
-</div>
+{{ export_dialog(
+  id_prefix='racing-daily',
+  title=t('racing.daily.export.title'),
+  file_type_label=t('racing.daily.export.file_type'),
+  filename_label=t('racing.daily.export.filename'),
+  confirm_label=t('racing.daily.export.confirm'),
+  cancel_label=t('racing.daily.export.cancel'),
+  default_filename='racing_daily.xlsx',
+  show_path=false
+) }}

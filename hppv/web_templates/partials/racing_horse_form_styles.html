@@ -1,0 +1,105 @@
+{# Shared horse-form panel styles. Pass host_selector e.g. ".racing-info" or ".live-analysis". #}
+{% set host = host_selector or '.racing-info' %}
+  {{ host }} {
+    --horse-form-blue: #1a4f8c;
+    --horse-form-blue-deep: #0f3a6b;
+    --horse-form-blue-bg: #d4e5f7;
+  }
+  {{ host }} tr.horse-form-expand > td {
+    background: #f7fafc; border-top: none; padding: 0;
+  }
+  {{ host }} .horse-form-panel {
+    margin: 0; padding: 12px 14px 16px; border-top: 1px solid #dbe3ef;
+    text-align: left;
+  }
+  {{ host }} .horse-form-panel .hf-head {
+    display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: baseline;
+    margin-bottom: 10px;
+  }
+  {{ host }} .horse-form-panel .hf-title {
+    margin: 0; font-size: 15px; font-weight: 800; color: var(--horse-form-blue);
+  }
+  {{ host }} .horse-form-panel .hf-cutoff { font-size: 12px; color: #5a6878; }
+  {{ host }} .horse-form-panel .hf-section { margin-top: 14px; }
+  {{ host }} .horse-form-panel .hf-section-title {
+    margin: 0 0 8px; font-size: 14px; font-weight: 700; color: #16324f;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  }
+  {{ host }} .horse-form-panel .hf-section-title .hf-valid-highlight {
+    display: inline-flex; align-items: center; border-radius: 999px; padding: 2px 10px;
+    font-size: 12px; font-weight: 800; background: #fff4d6; color: #8a5a00;
+    border: 1px solid #f0d48a;
+  }
+  {{ host }} .horse-form-panel .hf-section-title .hf-section-stat-chips {
+    display: inline-flex; flex-wrap: wrap; gap: 6px; margin: 0;
+  }
+  {{ host }} .horse-form-panel .hf-section-title .hf-recent-limit {
+    min-width: 5.5rem; padding: 2px 8px; border: 1px solid #dbe3ef; border-radius: 6px;
+    font-size: 13px; color: #16324f; background: #fff;
+  }
+  {{ host }} .horse-form-panel .hf-toolbar {
+    display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 8px;
+  }
+  {{ host }} .horse-form-panel .hf-toolbar label {
+    display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: #5a6878;
+  }
+  {{ host }} .horse-form-panel .hf-toolbar select {
+    min-width: 4.5rem; padding: 4px 8px; border: 1px solid #dbe3ef; border-radius: 6px;
+  }
+  {{ host }} .horse-form-panel table.hf-table {
+    width: max-content; max-width: none; table-layout: fixed;
+    border-collapse: collapse; font-size: 13px;
+  }
+  {{ host }} .horse-form-panel .hf-table-scroll { overflow-x: auto; }
+  {{ host }} .horse-form-panel table.hf-table th,
+  {{ host }} .horse-form-panel table.hf-table td {
+    border-bottom: 1px solid #e6edf5; padding: 6px 8px; text-align: left; white-space: nowrap;
+    box-sizing: border-box; overflow: hidden; text-overflow: ellipsis;
+  }
+  {{ host }} .horse-form-panel table.hf-table th {
+    background: #eef3f8; color: #16324f; font-weight: 700;
+  }
+  {{ host }} .horse-form-panel .hf-summary {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px;
+  }
+  {{ host }} .horse-form-panel .hf-summary-card {
+    border: 1px solid #dbe3ef; border-radius: 8px; background: #fff; padding: 10px 12px;
+  }
+  {{ host }} .horse-form-panel .hf-summary-card h5 {
+    margin: 0 0 8px; font-size: 13px; color: #16324f;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 8px;
+  }
+  {{ host }} .horse-form-panel .hf-summary-card .hf-summary-title { font-weight: 700; }
+  {{ host }} .horse-form-panel .hf-summary-card .hf-valid-highlight {
+    display: inline-flex; align-items: center; border-radius: 999px; padding: 2px 10px;
+    font-size: 12px; font-weight: 800; background: #fff4d6; color: #8a5a00;
+    border: 1px solid #f0d48a;
+  }
+  {{ host }} .horse-form-panel .hf-summary-card p { margin: 4px 0; font-size: 13px; color: #3a4a5c; }
+  {{ host }} .horse-form-panel .hf-other-stats-card .hf-other-stats-block {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0;
+  }
+  {{ host }} .horse-form-panel .hf-other-stats-card .hf-stat-chips { margin-bottom: 0; }
+  {{ host }} .horse-form-panel .hf-other-stats-card .hf-valid-highlight {
+    display: inline-flex; align-items: center; border-radius: 999px; padding: 2px 10px;
+    font-size: 12px; font-weight: 800; background: #fff4d6; color: #8a5a00;
+    border: 1px solid #f0d48a;
+  }
+  {{ host }} .horse-form-panel .hf-stat-chips {
+    display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px;
+  }
+  {{ host }} .horse-form-panel .hf-stat-chip {
+    display: inline-flex; align-items: center; border-radius: 999px; padding: 2px 8px;
+    font-size: 12px; font-weight: 700; background: #eef3f8; color: #16324f;
+  }
+  {{ host }} .horse-form-panel .hf-stat-chip.is-first { background: #e7f6ec; color: #1b7a3d; }
+  {{ host }} .horse-form-panel .hf-stat-chip.is-second { background: #eef3fb; color: #1a4f8c; }
+  {{ host }} .horse-form-panel .hf-stat-chip.is-third { background: #f7f3ea; color: #8a6a1a; }
+  {{ host }} .horse-form-panel .hf-stat-chip.is-fourth { background: #f3eef8; color: #6b3fa0; }
+  {{ host }} .horse-form-panel .hf-stat-chip.is-withdrawn { background: #f4f4f4; color: #6a7380; }
+  {{ host }} .horse-form-panel .hf-state { padding: 10px 0; color: #5a6878; font-size: 13px; }
+  {{ host }} .horse-form-panel .hf-state.error { color: #b42318; }
+  {{ host }} .date-nav-btn {
+    border: 1px solid #dbe3ef; background: #fff; border-radius: 6px; padding: 4px 10px;
+    cursor: pointer; color: #1f3d66; font-size: 13px;
+  }

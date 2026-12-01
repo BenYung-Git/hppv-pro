@@ -19,7 +19,11 @@ from pathlib import Path
 from typing import Any, Callable
 
 from hppv.schema import SOCCER_TASK_SETTINGS_TABLE
-from hppv.soccer_db import get_connection, init_soccer_db, table_exists
+from hppv.soccer_db import (
+    ensure_soccer_task_settings_table,
+    get_connection,
+    table_exists,
+)
 from hppv.soccer_graphql import SoccerGraphQLSendError, send_soccer_graphql
 from hppv.soccer_ingest import (
     HISTORY_SCOPE_DAILY_ONLY,
@@ -232,7 +236,8 @@ def normalize_interval(value: Any, unit: Any) -> tuple[int, str]:
 
 
 def ensure_task_settings_table(db_path: Path) -> None:
-    init_soccer_db(db_path)
+    """Hot-path safe: only soccer_task_settings, never full init_soccer_db."""
+    ensure_soccer_task_settings_table(db_path)
 
 
 def _row_to_state(row: Any, *, running: bool) -> SoccerTaskState:

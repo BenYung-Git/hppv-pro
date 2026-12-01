@@ -15,12 +15,15 @@
   id_save=None,
   id_zebra_color=None,
   id_zebra_enable=None,
+  id_font_family=None,
+  id_font_size=None,
   id_cols_table=None,
   id_cols_body=None,
   id_status=None
 ) -%}
 {#
   Default ids derived from id_prefix; optional id_* kwargs override individual nodes.
+  list_typography / list_font_family_options / list_font_size_options from context.
 #}
 {% set mid = id_mode or (id_prefix ~ '-layout-mode') %}
 {% set tid = id_toolbar or (id_prefix ~ '-layout-mode-toolbar') %}
@@ -28,9 +31,14 @@
 {% set sid = id_save or (id_prefix ~ '-layout-save') %}
 {% set zcid = id_zebra_color or (id_prefix ~ '-layout-zebra-color') %}
 {% set zeid = id_zebra_enable or (id_prefix ~ '-layout-zebra-enable') %}
+{% set ffid = id_font_family or (id_prefix ~ '-layout-font-family') %}
+{% set fsid = id_font_size or (id_prefix ~ '-layout-font-size') %}
 {% set ctid = id_cols_table or (id_prefix ~ '-layout-cols-table') %}
 {% set cbid = id_cols_body or (id_prefix ~ '-layout-cols-body') %}
 {% set stid = id_status or (id_prefix ~ '-layout-status') %}
+{% set typo = list_typography if list_typography is defined else {'list_font_family': '', 'list_font_size': ''} %}
+{% set font_opts = list_font_family_options if list_font_family_options is defined else [] %}
+{% set size_opts = list_font_size_options if list_font_size_options is defined else [] %}
 <div class="matches-layout-mode" id="{{ mid }}"
      {% if not open %}hidden{% endif %}
      aria-label="{{ mode_title }}">
@@ -71,6 +79,22 @@
           <input type="checkbox" id="{{ zeid }}" {% if zebra_enabled %}checked{% endif %}>
           {{ t('soccer.daily.layout.zebra_enable') }}
         </label>
+      </div>
+    </div>
+    <div class="layout-typo-row">
+      <div class="layout-typo-controls">
+        <label for="{{ ffid }}">{{ t('ui.list_typography.font_label') }}</label>
+        <select id="{{ ffid }}" aria-label="{{ t('ui.list_typography.font_label') }}">
+          {% for o in font_opts %}
+          <option value="{{ o.value }}" {% if typo.list_font_family == o.value %}selected{% endif %}>{{ t(o.label_key) }}</option>
+          {% endfor %}
+        </select>
+        <label for="{{ fsid }}">{{ t('ui.list_typography.size_label') }}</label>
+        <select id="{{ fsid }}" aria-label="{{ t('ui.list_typography.size_label') }}">
+          {% for o in size_opts %}
+          <option value="{{ o.value }}" {% if typo.list_font_size == o.value %}selected{% endif %}>{{ t(o.label_key) }}</option>
+          {% endfor %}
+        </select>
       </div>
     </div>
     <div class="layout-cols-head">

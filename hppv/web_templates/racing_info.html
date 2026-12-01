@@ -1,17 +1,17 @@
 {% extends "base.html" %}
 {% from "macros/layout_icons.html" import icon_history_layout, icon_history_export %}
 {% from "macros/layout_settings_panel.html" import layout_settings_panel with context %}
+{% from "macros/export_dialog.html" import export_dialog with context %}
 {% block title %}{{ t('racing.info.title') }} - HPPV Web{% endblock %}
 {% block content %}
 <link rel="stylesheet" href="{{ url_for('hppv_web_static', filename='hppv_records_main_ui.css') }}">
+<link rel="stylesheet" href="{{ url_for('hppv_web_static', filename='hppv_layout_panel.css') }}">
+<link rel="stylesheet" href="{{ url_for('hppv_web_static', filename='hppv_export_dialog.css') }}">
 <link rel="stylesheet" href="{{ url_for('hppv_web_static', filename='hppv_download_shell.css') }}">
 <style>
   .racing-info {
-    --racing-green: #1b7a3d;
-    --racing-green-bg: #e8f6ee;
     --soccer-green: #1b7a3d;
     --soccer-green-bg: #e8f6ee;
-    --racing-layout-zebra: #f4f6f9;
   }
   .racing-info .page-head {
     display: flex; align-items: center; gap: 10px; margin-bottom: 14px;
@@ -277,7 +277,6 @@
     position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
     overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
   }
-  .racing-info .icon-btn.layout-save { border-color: #b7dfc4; color: var(--racing-green); }
   .racing-info .table-wrap { overflow-x: auto; border: 1px solid #dbe3ef; border-radius: 8px; background: #fff; }
   .racing-info table.history-table {
     width: max-content;
@@ -287,7 +286,7 @@
     border-spacing: 0;
   }
   .racing-info table.history-table th, .racing-info table.history-table td {
-    border: 1px solid #dbe3ef; padding: 6px 8px; font-size: 13px; white-space: nowrap;
+    border: 1px solid #dbe3ef; padding: 6px 8px; white-space: nowrap;
   }
   .racing-info table.history-table th {
     background: #eef3fb;
@@ -302,60 +301,6 @@
     box-shadow: inset 0 -1px 0 #dbe3ef;
   }
   .racing-info .state-box { padding: 18px; color: #5a6878; }
-  .racing-info .matches-layout-toast {
-    display: none; margin: 0 0 10px; padding: 8px 12px; border-radius: 8px;
-    background: #e8f5e9; color: #1b5e20; font-weight: 600;
-  }
-  .racing-info .matches-layout-toast.show { display: block; }
-  .racing-info .matches-layout-mode {
-    background: #fff; border: 1px solid #dbe3ef; border-radius: 10px; padding: 0 0 12px;
-  }
-  .racing-info .layout-mode-toolbar {
-    position: sticky; top: 2.75rem; z-index: 8;
-    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-    gap: 10px 14px; padding: 12px 14px; margin: 0;
-    background: #fff; border-bottom: 1px solid #dbe3ef; border-radius: 10px 10px 0 0;
-    box-shadow: 0 1px 0 rgba(31, 61, 102, 0.06);
-  }
-  .racing-info .layout-mode-toolbar h2 { margin: 0; font-size: 1.15rem; color: #1f3d66; }
-  .racing-info .layout-mode-actions { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  .racing-info .layout-mode-body { padding: 12px 14px 0; overflow-x: auto; }
-  .racing-info .layout-head {
-    display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; justify-content: space-between;
-    margin-bottom: 12px;
-  }
-  .racing-info .layout-section-title { margin: 0; font-size: 1rem; font-weight: 700; color: #1f3d66; }
-  .racing-info .layout-table-badge {
-    display: inline-flex; gap: 6px; align-items: center; padding: 7px 10px; border-radius: 8px;
-    background: var(--racing-green-bg); color: var(--racing-green);
-    border: 1px solid #b7dfc4; font-weight: 700; font-size: 13px;
-  }
-  .racing-info .layout-zebra-row,
-  .racing-info .layout-cols-head {
-    display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; justify-content: space-between;
-    margin-bottom: 12px;
-  }
-  .racing-info .layout-zebra-controls {
-    display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center;
-  }
-  .racing-info .layout-table-wrap {
-    overflow-x: auto; border: 1px solid #dbe3ef; border-radius: 10px; background: #fff;
-  }
-  .racing-info table.layout-cols { width: 100%; border-collapse: collapse; min-width: 720px; }
-  .racing-info table.layout-cols th,
-  .racing-info table.layout-cols td {
-    border: 1px solid #d5deea; padding: 8px 10px; vertical-align: middle;
-  }
-  .racing-info table.layout-cols thead th { background: #eef3fb; font-weight: 700; }
-  .racing-info table.layout-cols tbody tr.layout-zebra {
-    background: var(--racing-layout-zebra, #f4f6f9);
-  }
-  .racing-info .layout-width-input {
-    width: 72px; padding: 6px 8px; border: 1px solid #dbe3ef; border-radius: 6px;
-  }
-  .racing-info .layout-width-input.invalid { border-color: #c0392b; background: #fdeeee; }
-  .racing-info .drag-handle { cursor: grab; user-select: none; color: #7a8aa0; font-weight: 700; }
-  .racing-info .hint { margin: 8px 0 0; color: #5a6878; }
   .racing-info .export-overlay {
     position: fixed; inset: 0; background: rgba(22,33,52,.45); display: none; z-index: 999;
     align-items: center; justify-content: center;
@@ -379,7 +324,7 @@
 {% set active_tab = active_tab if active_tab is defined else 'matches' %}
 {% set layout_zebra_colors = layout_zebra_colors if layout_zebra_colors is defined else [] %}
 
-<div class="racing-info hppv-records-main" data-racing-shell="1" id="racing-info-root">
+<div class="racing-info hppv-records-main hppv-layout-host" data-racing-shell="1" id="racing-info-root">
   <div class="page-head">
     <h1>{{ t('racing.info.title') }}</h1>
   </div>
@@ -429,10 +374,10 @@
                   <input type="checkbox" id="racing-all-records" checked>
                   {{ t('racing.history.filter.all_records') }}
                 </label>
-                <button type="button" class="icon-btn" id="racing-btn-prev-day" disabled>‹ {{ t('racing.history.prev_day') }}</button>
+                <button type="button" class="date-nav-btn" id="racing-btn-prev-day" disabled>‹ {{ t('racing.history.prev_day') }}</button>
                 <label for="racing-date">{{ t('racing.history.date') }}</label>
                 <input id="racing-date" type="date" disabled>
-                <button type="button" class="icon-btn" id="racing-btn-next-day" disabled>{{ t('racing.history.next_day') }} ›</button>
+                <button type="button" class="date-nav-btn" id="racing-btn-next-day" disabled>{{ t('racing.history.next_day') }} ›</button>
               </div>
               <div class="filter-wrap">
                 <label for="racing-search">{{ t('racing.history.search_label') }}</label>
@@ -630,29 +575,16 @@
   </div>
 </div>
 
-<div class="export-overlay" id="racing-export-overlay" hidden>
-  <div class="export-dialog" role="dialog" aria-modal="true" aria-labelledby="racing-export-title">
-    <h3 id="racing-export-title">{{ t('racing.history.export.title') }}</h3>
-    <div class="row">
-      <label for="racing-export-type">{{ t('racing.history.export.file_type') }}</label>
-      <select id="racing-export-type">
-        <option value="xlsx">XLSX</option>
-        <option value="csv">CSV</option>
-        <option value="pdf">PDF</option>
-        <option value="jpeg">JPEG</option>
-      </select>
-    </div>
-    <div class="row">
-      <label for="racing-export-filename">{{ t('racing.history.export.filename') }}</label>
-      <input id="racing-export-filename" type="text" value="racing_history.xlsx">
-    </div>
-    <div class="row">
-      <button type="button" class="icon-btn" id="racing-export-confirm">{{ t('racing.history.export.confirm') }}</button>
-      <button type="button" class="icon-btn" id="racing-export-cancel">{{ t('racing.history.export.cancel') }}</button>
-    </div>
-    <p class="muted" id="racing-export-status"></p>
-  </div>
-</div>
+{{ export_dialog(
+  id_prefix='racing',
+  title=t('racing.history.export.title'),
+  file_type_label=t('racing.history.export.file_type'),
+  filename_label=t('racing.history.export.filename'),
+  confirm_label=t('racing.history.export.confirm'),
+  cancel_label=t('racing.history.export.cancel'),
+  default_filename='racing_history.xlsx',
+  show_path=false
+) }}
 
 {% include "partials/hppv_layout_editor_script.html" %}
 <script src="{{ url_for('hppv_web_static', filename='hppv_download_shell.js') }}"></script>
@@ -660,8 +592,8 @@
 (function () {
   const root = document.getElementById("racing-info-root");
   if (!root) return;
-  const WIDTH_MIN = 60;
-  const WIDTH_MAX = 600;
+  const WIDTH_MIN = {{ layout_width_min|default(60)|tojson }};
+  const WIDTH_MAX = {{ layout_width_max|default(600)|tojson }};
   const MSG = {
     loading: {{ t('racing.history.loading')|tojson }},
     empty: {{ t('racing.history.empty')|tojson }},
@@ -874,11 +806,11 @@
   function applyZebraCss(settings) {
     const src = settings || layoutSaved;
     if (!src || !src.zebra_enabled) {
-      root.style.removeProperty("--racing-layout-zebra");
+      root.style.removeProperty("--hppv-layout-zebra");
       return;
     }
     const found = ZEBRA_COLORS.find((c) => c.id === src.zebra_color_id);
-    if (found) root.style.setProperty("--racing-layout-zebra", found.css);
+    if (found) root.style.setProperty("--hppv-layout-zebra", found.css);
   }
 
   function renderTable(rows) {
@@ -889,34 +821,18 @@
     const hr = document.createElement("tr");
     if (!window.HppvRecordsHeader) throw new Error("racing history requires HppvRecordsHeader");
     const RH = window.HppvRecordsHeader;
-    cols.forEach((c) => {
-      const th = document.createElement("th");
-      th.dataset.key = c.key;
-      th.textContent = RH.headerLabel(c, COL_LABEL);
-      const w = c.width || 100;
-      th.style.minWidth = w + "px";
-      th.style.width = w + "px";
-      hr.appendChild(th);
-    });
+    RH.appendDataColumnHeaders(hr, cols, COL_LABEL);
     thead.appendChild(hr);
-    RH.bindHeaderClicks({
+    RH.bindListCtrlHeader({
       root: thead,
-      onCycle: function (key) {
-        if (listCtrl) listCtrl.cycleHeaderSort(key);
-      },
-    });
-    RH.bindHeaderResize({
-      root: thead,
+      listCtrl: listCtrl,
       widthMin: WIDTH_MIN,
       widthMax: WIDTH_MAX,
-      onCommit: function (key, width) {
-        if (listCtrl) listCtrl.setColumnWidth(key, width);
-      },
     });
     rows.forEach((row, idx) => {
       const tr = document.createElement("tr");
       if (layoutSaved && layoutSaved.zebra_enabled && idx % 2 === 1) {
-        tr.style.background = getComputedStyle(root).getPropertyValue("--racing-layout-zebra") || "#f4f6f9";
+        tr.style.background = getComputedStyle(root).getPropertyValue("--hppv-layout-zebra") || "#f4f6f9";
       }
       cols.forEach((c) => {
         const td = document.createElement("td");
@@ -1007,15 +923,11 @@
       if (data && data.rows && data.rows.length) renderTable(data.rows);
     },
     persistLayoutSort: async function (layout) {
-      const resp = await fetch("/api/layout/racing/racing_history", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Accept": "application/json" },
-        body: JSON.stringify({ layout_settings: layout }),
-      });
-      const data = await resp.json();
-      if (!resp.ok || !data || !data.ok) {
-        throw new Error((data && data.error) || "save_failed");
-      }
+      const data = await window.HppvRacingLayoutBridge.persistLayout(
+        "racing",
+        "racing_history",
+        layout
+      );
       layoutSaved = data.layout_settings;
       layoutDraft = JSON.parse(JSON.stringify(layoutSaved));
       if (Array.isArray(data.catalog)) {
@@ -1029,15 +941,17 @@
 
   async function ensureHistoryLoaded() {
     if (!catalog.length) {
-      const resp = await fetch("/api/layout/racing/racing_history");
-      const data = await resp.json();
-      if (resp.ok && data && data.ok) {
+      try {
+        const data = await window.HppvRacingLayoutBridge.fetchLayout(
+          "racing",
+          "racing_history"
+        );
         layoutSaved = data.layout_settings;
         layoutDraft = JSON.parse(JSON.stringify(layoutSaved));
         catalog = data.catalog || [];
         rebuildSortable();
         if (historyLayoutEditor) historyLayoutEditor.replaceSettings(layoutSaved);
-      }
+      } catch (_e) { /* keep SSR layout */ }
     }
     if (!historyLoaded) {
       historyLoaded = true;
@@ -1051,7 +965,10 @@
   // sortableMap must be seeded before create(); editor validates every column key.
   rebuildSortable();
   const UI_LOCALE = document.documentElement.lang || "zh-Hant";
-  historyLayoutEditor = window.HppvLayoutEditor.create({
+  if (!window.HppvRacingLayoutBridge) {
+    throw new Error("racing history requires HppvRacingLayoutBridge");
+  }
+  historyLayoutEditor = window.HppvLayoutEditor.create(Object.assign({
     ids: {
       mode: "racing-history-layout-mode",
       openBtn: "racing-btn-open-layout",
@@ -1060,6 +977,8 @@
       colsBody: "racing-layout-cols-body",
       zebraColor: "racing-layout-zebra-color",
       zebraEnable: "racing-layout-zebra-enable",
+      fontFamily: "racing-history-layout-font-family",
+      fontSize: "racing-history-layout-font-size",
       status: "racing-layout-status",
       toast: "racing-layout-toast",
       listMode: "racing-history-list-mode",
@@ -1094,15 +1013,11 @@
       }
     },
     save: async function (draft) {
-      const resp = await fetch("/api/layout/racing/racing_history", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Accept": "application/json" },
-        body: JSON.stringify({ layout_settings: draft }),
-      });
-      const data = await resp.json();
-      if (!resp.ok || !data || !data.ok) {
-        throw new Error((data && data.error) || "save_failed");
-      }
+      const data = await window.HppvRacingLayoutBridge.persistLayout(
+        "racing",
+        "racing_history",
+        draft
+      );
       layoutSaved = data.layout_settings;
       layoutDraft = JSON.parse(JSON.stringify(layoutSaved));
       if (Array.isArray(data.catalog)) {
@@ -1114,16 +1029,15 @@
     onAfterSave: async function () {
       await listCtrl.load({ resetPage: true, n: 1 });
     },
-  });
+  }, window.HppvRacingLayoutBridge.typographyEditorFields({
+    initialTypography: {{ list_typography|tojson }},
+  })));
 
   async function refreshHistoryLayoutFromApi() {
-    const resp = await fetch("/api/layout/racing/racing_history", {
-      headers: { "Accept": "application/json" },
-    });
-    const data = await resp.json();
-    if (!resp.ok || !data || !data.ok) {
-      throw new Error((data && data.error) || "layout_load_failed");
-    }
+    const data = await window.HppvRacingLayoutBridge.fetchLayout(
+      "racing",
+      "racing_history"
+    );
     layoutSaved = data.layout_settings;
     layoutDraft = JSON.parse(JSON.stringify(layoutSaved));
     if (Array.isArray(data.catalog) && data.catalog.length) {

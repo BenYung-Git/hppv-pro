@@ -2,6 +2,8 @@
 {% block title %}{{ t('soccer.daily.title') }} - HPPV Web{% endblock %}
 {% block content %}
 <link rel="stylesheet" href="{{ url_for('hppv_web_static', filename='hppv_records_main_ui.css') }}">
+<link rel="stylesheet" href="{{ url_for('hppv_web_static', filename='hppv_layout_panel.css') }}">
+<link rel="stylesheet" href="{{ url_for('hppv_web_static', filename='hppv_export_dialog.css') }}">
 <link rel="stylesheet" href="{{ url_for('hppv_web_static', filename='hppv_download_shell.css') }}">
 <style>
   .soccer-daily {
@@ -192,63 +194,9 @@
   .soccer-daily .tab-panel[data-panel="history"].matches-mode-list .matches-layout-mode {
     display: none !important;
   }
-  .soccer-daily .matches-layout-mode {
-    background: #fff;
-    border: 1px solid #dbe3ef;
-    border-radius: 10px;
-    padding: 0 0 12px;
-  }
-  .soccer-daily .layout-mode-toolbar {
-    position: sticky;
-    top: 2.75rem; /* below sticky soccer tabs; does not cover top nav */
-    z-index: 8;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px 14px;
-    padding: 12px 14px;
-    margin: 0;
-    background: #fff;
-    border-bottom: 1px solid #dbe3ef;
-    border-radius: 10px 10px 0 0;
-    box-shadow: 0 1px 0 rgba(31, 61, 102, 0.06);
-  }
-  .soccer-daily .layout-mode-toolbar h2 {
-    margin: 0;
-    font-size: 1.15rem;
-    color: #1f3d66;
-  }
-  .soccer-daily .layout-section-title {
-    margin: 0;
-    font-size: 1rem;
-    font-weight: 700;
-    color: #1f3d66;
-  }
-  .soccer-daily .layout-mode-actions {
-    display: inline-flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    align-items: center;
-  }
-  .soccer-daily .layout-mode-body {
-    padding: 12px 14px 0;
-    overflow-x: auto;
-  }
-  .soccer-daily .layout-mode-body .layout-table-wrap {
-    overflow-x: auto;
-  }
-  .soccer-daily .matches-layout-toast {
-    display: none;
-    margin: 0 0 10px;
-    padding: 8px 12px;
-    border-radius: 8px;
-    background: #e8f5e9;
-    color: #1b5e20;
-    font-weight: 600;
-  }
-  .soccer-daily .matches-layout-toast.show {
-    display: block;
+  /* Layout panel chrome → hppv_layout_panel.css (.hppv-layout-host). */
+  .soccer-daily.hppv-layout-host .layout-mode-toolbar {
+    top: 2.75rem; /* below sticky soccer tabs */
   }
   .soccer-daily .pager .icon-btn {
     min-width: 36px;
@@ -1178,96 +1126,6 @@
     color: #6a5500;
     font-size: 12px;
   }
-  .soccer-daily .layout-head {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px 16px;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 12px;
-  }
-  .soccer-daily .layout-head h2 {
-    margin: 0;
-    font-size: 18px;
-    color: #1f3d66;
-  }
-  .soccer-daily .layout-table-badge {
-    display: inline-flex;
-    gap: 6px;
-    align-items: center;
-    padding: 7px 10px;
-    border-radius: 8px;
-    background: var(--soccer-green-bg);
-    color: var(--soccer-green);
-    border: 1px solid #b7dfc4;
-    font-weight: 700;
-    font-size: 13px;
-  }
-  .soccer-daily .layout-zebra-row,
-  .soccer-daily .layout-cols-head {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px 14px;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 12px;
-  }
-  .soccer-daily .layout-zebra-controls {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px 12px;
-    align-items: center;
-  }
-  .soccer-daily .layout-actions {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-  }
-  .soccer-daily .layout-table-wrap {
-    overflow-x: auto;
-    border: 1px solid #dbe3ef;
-    border-radius: 10px;
-    background: #fff;
-  }
-  .soccer-daily table.layout-cols {
-    width: 100%;
-    border-collapse: collapse;
-    min-width: 720px;
-  }
-  .soccer-daily table.layout-cols th,
-  .soccer-daily table.layout-cols td {
-    border: 1px solid #d5deea;
-    padding: 8px 10px;
-    vertical-align: middle;
-  }
-  .soccer-daily table.layout-cols thead th {
-    background: #eef3fb;
-    font-weight: 700;
-  }
-  .soccer-daily table.layout-cols tbody tr.layout-zebra {
-    background: var(--soccer-layout-zebra, #f4f6f9);
-  }
-  .soccer-daily .layout-width-input {
-    width: 72px;
-    padding: 6px 8px;
-    border: 1px solid #dbe3ef;
-    border-radius: 6px;
-  }
-  .soccer-daily .layout-width-input.invalid {
-    border-color: #c0392b;
-    background: #fdeeee;
-  }
-  .soccer-daily .drag-handle {
-    cursor: grab;
-    user-select: none;
-    color: #7a8aa0;
-    font-weight: 700;
-  }
-  .soccer-daily .icon-btn.layout-save {
-    border-color: #b7dfc4;
-    color: var(--soccer-green);
-  }
-
   @media (max-width: 768px) {
     .soccer-daily .table-wrap { display: none; }
     .soccer-daily .cards { display: flex; }
@@ -1315,7 +1173,7 @@
 {% from "macros/layout_icons.html" import icon_history_layout, icon_history_export, icon_layout_save, icon_layout_cancel %}
 {% from "macros/layout_settings_panel.html" import layout_settings_panel with context %}
 
-<div class="soccer-daily hppv-records-main">
+<div class="soccer-daily hppv-records-main hppv-layout-host">
   <div class="page-head">
     {{ soccer_ball() }}
     <h1>{{ t('soccer.daily.title') }}</h1>
@@ -3571,16 +3429,11 @@
       highlightCurrentRow();
     },
     persistLayoutSort: async function (layout) {
-      const resp = await fetch("/api/layout/soccer/daily_matches", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Accept": "application/json" },
-        body: JSON.stringify({ layout_settings: layout }),
-      });
-      let data = null;
-      try { data = await resp.json(); } catch (_e) { data = null; }
-      if (!resp.ok || !data || !data.ok) {
-        throw new Error((data && data.error) || "save_failed");
-      }
+      const data = await window.HppvRacingLayoutBridge.persistLayout(
+        "soccer",
+        "daily_matches",
+        layout
+      );
       layoutSaved = data.layout_settings;
       layoutDraft = JSON.parse(JSON.stringify(layoutSaved));
       if (dailyLayoutEditor) dailyLayoutEditor.replaceSettings(layoutSaved);
@@ -3647,11 +3500,14 @@
     const root = document.querySelector(".soccer-daily");
     if (!root) return;
     if (!layoutSaved.zebra_enabled) {
-      root.style.removeProperty("--soccer-layout-zebra");
+      root.style.removeProperty("--hppv-layout-zebra-daily");
       return;
     }
     const found = ZEBRA_COLORS.find((c) => c.id === layoutSaved.zebra_color_id);
-    if (found) root.style.setProperty("--soccer-layout-zebra", found.css);
+    if (found) {
+      root.style.setProperty("--hppv-layout-zebra-daily", found.css);
+      root.style.setProperty("--hppv-layout-zebra", found.css);
+    }
   }
 
   function syncTheadStickyOffsets() {
@@ -3705,7 +3561,7 @@
       const tr = document.createElement("tr");
       if (listTotalCount > 0 && rowIdx === listN - 1) tr.classList.add("row-current");
       if (layoutSaved.zebra_enabled && rowIdx % 2 === 1) {
-        tr.style.background = getComputedStyle(document.querySelector(".soccer-daily")).getPropertyValue("--soccer-layout-zebra") || "#f4f6f9";
+        tr.style.background = getComputedStyle(document.querySelector(".soccer-daily")).getPropertyValue("--hppv-layout-zebra-daily") || "#f4f6f9";
       }
       const tdForm = document.createElement("td");
       tdForm.className = "c-center c-match-form";
@@ -3945,7 +3801,10 @@
   const UI_LOCALE = document.documentElement.lang || "zh-Hant";
   const DAILY_SORTABLE = {};
   (layoutSaved.columns || []).forEach((c) => { DAILY_SORTABLE[c.key] = true; });
-  dailyLayoutEditor = window.HppvLayoutEditor.create({
+  if (!window.HppvRacingLayoutBridge) {
+    throw new Error("soccer daily requires HppvRacingLayoutBridge");
+  }
+  dailyLayoutEditor = window.HppvLayoutEditor.create(Object.assign({
     ids: {
       mode: "matches-layout-mode",
       openBtn: "btn-open-layout",
@@ -3954,6 +3813,8 @@
       colsBody: "layout-cols-body",
       zebraColor: "layout-zebra-color",
       zebraEnable: "layout-zebra-enable",
+      fontFamily: "matches-layout-font-family",
+      fontSize: "matches-layout-font-size",
       status: "layout-status-msg",
       toast: "matches-layout-toast",
       listMode: "matches-list-mode",
@@ -3983,11 +3844,14 @@
       const rootEl = document.querySelector(".soccer-daily");
       if (!rootEl) return;
       if (!src.zebra_enabled) {
-        rootEl.style.removeProperty("--soccer-layout-zebra");
+        rootEl.style.removeProperty("--hppv-layout-zebra-daily");
         return;
       }
       const found = ZEBRA_COLORS.find((c) => c.id === src.zebra_color_id);
-      if (found) rootEl.style.setProperty("--soccer-layout-zebra", found.css);
+      if (found) {
+        rootEl.style.setProperty("--hppv-layout-zebra-daily", found.css);
+        rootEl.style.setProperty("--hppv-layout-zebra", found.css);
+      }
     },
     onModeChange: function (on) {
       layoutModeOpen = !!on;
@@ -4004,16 +3868,11 @@
       if (!skipDailyLayoutUrl) syncListUrl();
     },
     save: async function (draft) {
-      const resp = await fetch("/api/layout/soccer/daily_matches", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Accept": "application/json" },
-        body: JSON.stringify({ layout_settings: draft }),
-      });
-      let data = null;
-      try { data = await resp.json(); } catch (_e) { data = null; }
-      if (!resp.ok || !data || !data.ok) {
-        throw new Error((data && data.error) || "save_failed");
-      }
+      const data = await window.HppvRacingLayoutBridge.persistLayout(
+        "soccer",
+        "daily_matches",
+        draft
+      );
       layoutSaved = data.layout_settings;
       layoutDraft = JSON.parse(JSON.stringify(layoutSaved));
       return layoutSaved;
@@ -4028,7 +3887,9 @@
         renderMatches(currentMatches);
       }
     },
-  });
+  }, window.HppvRacingLayoutBridge.typographyEditorFields({
+    initialTypography: {{ list_typography|tojson }},
+  })));
   let skipDailyLayoutUrl = false;
   let sortBeforeSave = "";
   const _dailySaveBtn = document.getElementById("btn-layout-save");
@@ -4072,6 +3933,7 @@
   document.getElementById("btn-layout-cancel").addEventListener("click", () => {
     layoutDraft = JSON.parse(JSON.stringify(layoutSaved));
     dailyLayoutEditor.replaceSettings(layoutSaved);
+    dailyLayoutEditor.restoreTypographyFromSaved();
     document.getElementById("layout-status-msg").textContent = "";
     setLayoutMode(false);
   });
@@ -4455,21 +4317,22 @@
     const root = document.querySelector(".soccer-daily");
     if (!root) return;
     if (!historyLayoutSaved.zebra_enabled) {
-      root.style.removeProperty("--soccer-history-zebra");
+      root.style.removeProperty("--hppv-layout-zebra-history");
       return;
     }
     const found = ZEBRA_COLORS.find((c) => c.id === historyLayoutSaved.zebra_color_id);
-    if (found) root.style.setProperty("--soccer-history-zebra", found.css);
+    if (found) {
+      root.style.setProperty("--hppv-layout-zebra-history", found.css);
+      root.style.setProperty("--hppv-layout-zebra", found.css);
+    }
   }
 
   async function refreshHistoryLayoutFromServer() {
     try {
-      const resp = await fetch("/api/layout/soccer/match_history", {
-        headers: { "Accept": "application/json" },
-        cache: "no-store",
-      });
-      const data = await resp.json();
-      if (!resp.ok || !data || !data.ok) return false;
+      const data = await window.HppvRacingLayoutBridge.fetchLayout(
+        "soccer",
+        "match_history"
+      );
       syncHistoryLayoutFromApi({
         catalog: data.catalog,
         layout_settings: data.layout_settings,
@@ -4538,7 +4401,7 @@
     historyMatches.forEach((m, rowIdx) => {
       const tr = document.createElement("tr");
       if (historyLayoutSaved.zebra_enabled && rowIdx % 2 === 1) {
-        tr.style.background = getComputedStyle(document.querySelector(".soccer-daily")).getPropertyValue("--soccer-history-zebra") || "#f4f6f9";
+        tr.style.background = getComputedStyle(document.querySelector(".soccer-daily")).getPropertyValue("--hppv-layout-zebra-history") || "#f4f6f9";
       }
       const tdForm = document.createElement("td");
       tdForm.className = "c-center c-match-form";
@@ -4694,16 +4557,11 @@
       renderHistoryMatches(historyMatches);
     },
     persistLayoutSort: async function (layout) {
-      const resp = await fetch("/api/layout/soccer/match_history", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Accept": "application/json" },
-        body: JSON.stringify({ layout_settings: layout }),
-      });
-      let data = null;
-      try { data = await resp.json(); } catch (_e) { data = null; }
-      if (!resp.ok || !data || !data.ok) {
-        throw new Error((data && data.error) || "save_failed");
-      }
+      const data = await window.HppvRacingLayoutBridge.persistLayout(
+        "soccer",
+        "match_history",
+        layout
+      );
       historyLayoutSaved = data.layout_settings;
       historyLayoutDraft = JSON.parse(JSON.stringify(historyLayoutSaved));
       if (historyLayoutEditor) historyLayoutEditor.replaceSettings(historyLayoutSaved);
@@ -4752,7 +4610,7 @@
     if (!(c.key in HISTORY_SORTABLE_MAP)) HISTORY_SORTABLE_MAP[c.key] = true;
   });
   let skipHistoryLayoutUrl = false;
-  historyLayoutEditor = window.HppvLayoutEditor.create({
+  historyLayoutEditor = window.HppvLayoutEditor.create(Object.assign({
     ids: {
       mode: "history-layout-mode",
       openBtn: "btn-open-history-layout",
@@ -4761,6 +4619,8 @@
       colsBody: "history-layout-cols-body",
       zebraColor: "history-layout-zebra-color",
       zebraEnable: "history-layout-zebra-enable",
+      fontFamily: "history-layout-font-family",
+      fontSize: "history-layout-font-size",
       status: "history-layout-status-msg",
       toast: "history-layout-toast",
       listMode: "history-list-mode",
@@ -4790,11 +4650,14 @@
       const rootEl = document.querySelector(".soccer-daily");
       if (!rootEl) return;
       if (!src.zebra_enabled) {
-        rootEl.style.removeProperty("--soccer-history-zebra");
+        rootEl.style.removeProperty("--hppv-layout-zebra-history");
         return;
       }
       const found = ZEBRA_COLORS.find((c) => c.id === src.zebra_color_id);
-      if (found) rootEl.style.setProperty("--soccer-history-zebra", found.css);
+      if (found) {
+        rootEl.style.setProperty("--hppv-layout-zebra-history", found.css);
+        rootEl.style.setProperty("--hppv-layout-zebra", found.css);
+      }
     },
     onModeChange: function (on) {
       historyLayoutModeOpen = !!on;
@@ -4811,16 +4674,11 @@
       if (!skipHistoryLayoutUrl) syncHistoryUrl();
     },
     save: async function (draft) {
-      const resp = await fetch("/api/layout/soccer/match_history", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Accept": "application/json" },
-        body: JSON.stringify({ layout_settings: draft }),
-      });
-      let data = null;
-      try { data = await resp.json(); } catch (_e) { data = null; }
-      if (!resp.ok || !data || !data.ok) {
-        throw new Error((data && data.error) || "save_failed");
-      }
+      const data = await window.HppvRacingLayoutBridge.persistLayout(
+        "soccer",
+        "match_history",
+        draft
+      );
       historyLayoutSaved = data.layout_settings;
       historyLayoutDraft = JSON.parse(JSON.stringify(historyLayoutSaved));
       return historyLayoutSaved;
@@ -4832,7 +4690,9 @@
       applyHistorySearchAvailability(historySearchKeysFromLayout(historyLayoutSaved));
       await submitHistoryCriteria({ n: 1 });
     },
-  });
+  }, window.HppvRacingLayoutBridge.typographyEditorFields({
+    initialTypography: {{ list_typography|tojson }},
+  })));
 
   function renderHistoryLayoutEditor() {
     historyLayoutDraft = historyLayoutEditor.layoutDraft;
@@ -4864,6 +4724,7 @@
   function discardHistoryLayoutDraft() {
     historyLayoutEditor.replaceSettings(historyLayoutSaved);
     historyLayoutDraft = JSON.parse(JSON.stringify(historyLayoutSaved));
+    historyLayoutEditor.restoreTypographyFromSaved();
     document.getElementById("history-layout-status-msg").textContent = "";
   }
 

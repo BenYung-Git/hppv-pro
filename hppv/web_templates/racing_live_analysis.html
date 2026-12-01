@@ -1,0 +1,689 @@
+{% extends "base.html" %}
+{% block title %}{{ t('racing_live_analysis_title') }} - HPPV Web{% endblock %}
+{% block content %}
+{% from "macros/layout_icons.html" import icon_horse_history, icon_history_layout %}
+{% from "macros/layout_settings_panel.html" import layout_settings_panel with context %}
+<link rel="stylesheet" href="{{ url_for('hppv_web_static', filename='hppv_records_main_ui.css') }}">
+<link rel="stylesheet" href="{{ url_for('hppv_web_static', filename='hppv_layout_panel.css') }}">
+<style>
+  .live-analysis {
+    --live-blue: #1a4f8c;
+  }
+  .live-analysis-shell {
+    margin-top: 0;
+    width: 100%;
+    max-width: 100%;
+    min-width: min(390px, 100%);
+    height: min(720px, calc(100dvh - 5.5rem));
+    max-height: min(720px, calc(100dvh - 5.5rem));
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 10px 14px 14px;
+    border: 1px solid #d5dde8;
+    border-radius: 14px;
+    background: #eef3f8;
+    color: #5a6878;
+    font-size: 15px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .live-analysis.is-layout-mode .live-analysis-list-mode { display: none; }
+  .live-analysis-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+  }
+  .live-analysis-top .live-analysis-icon {
+    width: 28px;
+    height: 28px;
+    object-fit: contain;
+    image-rendering: pixelated;
+    flex: 0 0 auto;
+  }
+  .live-analysis-top .icon-btn {
+    margin-left: auto;
+    flex: 0 0 auto;
+  }
+  .live-analysis-meta {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    min-width: 0;
+  }
+  .live-analysis-meta .meta-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+    font-size: 13px;
+    border-radius: 999px;
+    padding: 3px 10px;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+  .live-analysis-meta .meta-item.is-date { background: #d4e5f7; color: #1a4f8c; }
+  .live-analysis-meta .meta-item.is-venue { background: #dcefe3; color: #1b7a3d; }
+  .live-analysis-meta .meta-label { font-weight: 700; opacity: 0.85; }
+  .live-analysis-meta .meta-value { font-weight: 800; }
+  .live-analysis-race-row {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    width: 100%;
+    gap: 5px;
+  }
+  .live-analysis-race-chip {
+    box-sizing: border-box;
+    flex: 1 1 0;
+    min-width: 0;
+    aspect-ratio: 1 / 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+    user-select: none;
+    border-radius: 6px;
+    border: 1.5px solid #1a4f8c;
+    color: #1a4f8c;
+    background: transparent;
+    cursor: pointer;
+    padding: 0;
+  }
+  .live-analysis-race-chip[aria-selected="true"] {
+    background: #1a4f8c;
+    color: #fff;
+  }
+  .live-analysis-summary {
+    font-size: 12px;
+    color: #5a6878;
+    line-height: 1.45;
+  }
+  .live-analysis-summary .sep { color: #8aa195; margin: 0 4px; }
+  .live-analysis-summary .sum-label { font-weight: 600; }
+  .live-analysis-summary .sum-value { font-weight: 700; color: #16324f; }
+  .live-analysis-list-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+  }
+  .live-analysis table.history-table {
+    width: max-content;
+    min-width: 100%;
+    /* separate: sticky left + sticky thead more reliable than collapse */
+    border-collapse: separate;
+    border-spacing: 0;
+    background: #fff;
+  }
+  .live-analysis table.history-table th,
+  .live-analysis table.history-table td {
+    border-bottom: 1px solid #e2e8f0;
+    padding: 6px 8px;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .live-analysis table.history-table th {
+    background: #eef3fb;
+    color: #1f3d66;
+    font-weight: 700;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+  .live-analysis table.history-table th.live-icon-col,
+  .live-analysis table.history-table td.live-icon-col {
+    width: 36px;
+    min-width: 36px;
+    padding: 4px;
+  }
+  /* Keep 馬號 / 馬名 (and leading icon) visible while scrolling horizontally. */
+  .live-analysis table.history-table th.is-col-sticky,
+  .live-analysis table.history-table td.is-col-sticky {
+    position: sticky;
+    background: #fff;
+    z-index: 3;
+  }
+  .live-analysis table.history-table th.is-col-sticky {
+    background: #eef3fb;
+    z-index: 5; /* corner: sticky top + left */
+  }
+  .live-analysis table.history-table th.is-col-sticky.is-sticky-edge,
+  .live-analysis table.history-table td.is-col-sticky.is-sticky-edge {
+    box-shadow: 2px 0 0 rgba(31, 61, 102, 0.12);
+  }
+  .live-analysis .live-horse-icon {
+    display: inline-flex;
+    width: 28px;
+    height: 28px;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    background: transparent;
+    padding: 0;
+    cursor: pointer;
+    user-select: none;
+    color: #1a4f8c;
+    border-radius: 999px;
+  }
+  .live-analysis .live-horse-icon:hover,
+  .live-analysis .live-horse-icon.is-open {
+    background: #d4e5f7;
+    color: #0f3a6b;
+  }
+  .live-analysis .live-horse-icon svg { width: 22px; height: 22px; display: block; }
+  {% with host_selector='.live-analysis' %}
+  {% include "partials/racing_horse_form_styles.html" %}
+  {% endwith %}
+  .live-analysis-empty,
+  .live-analysis-state {
+    margin: 0;
+    font-size: 14px;
+    color: #5a6878;
+  }
+</style>
+
+<div class="live-analysis hppv-records-main hppv-layout-host" id="live-analysis-root">
+  <div class="live-analysis-list-mode" id="live-analysis-list-mode">
+    <div class="live-analysis-shell">
+      <p class="matches-layout-toast" id="live-analysis-layout-toast" role="status" aria-live="polite"></p>
+      <div class="live-analysis-top">
+        <img
+          class="live-analysis-icon"
+          src="{{ url_for('hppv_web_static', filename='icons/live_racing_horse.png') }}"
+          alt="{{ t('racing_live_analysis_title') }}"
+          width="28"
+          height="28"
+        >
+        <div class="live-analysis-meta">
+          <span class="meta-item is-date">
+            <span class="meta-label">{{ t('racing.daily.summary.race_date') }}</span>
+            <span class="meta-value" id="live-meta-date">{{ race_date }}</span>
+          </span>
+          <span class="meta-item is-venue">
+            <span class="meta-label">{{ t('racing.daily.summary.venue') }}</span>
+            <span class="meta-value" id="live-meta-venue">{{ racecourse_name }}</span>
+          </span>
+        </div>
+        <button
+          type="button"
+          class="icon-btn toolbar-layout-btn toolbar-icon-only"
+          id="btn-live-analysis-layout"
+          aria-controls="live-analysis-layout-mode"
+          aria-expanded="false"
+          title="{{ t('racing.daily.layout') }}"
+          aria-label="{{ t('racing.daily.layout') }}"
+        >
+          {{ icon_history_layout() }}
+          <span class="btn-label">{{ t('racing.daily.layout') }}</span>
+        </button>
+      </div>
+
+      <div class="live-analysis-race-row" id="live-analysis-race-row" role="list" aria-label="{{ t('racing.daily.summary.race_no') }}"{% if not race_nos %} hidden{% endif %}>
+        {% for n in race_nos %}
+        <button
+          type="button"
+          class="live-analysis-race-chip"
+          role="listitem"
+          data-race-no="{{ n }}"
+          aria-selected="{{ 'true' if n == selected_race_no else 'false' }}"
+        >{{ n }}</button>
+        {% endfor %}
+      </div>
+      <div class="live-analysis-summary" id="live-analysis-summary" aria-live="polite"></div>
+      <div class="live-analysis-list-scroll" id="live-analysis-scroll">
+        {% if race_nos %}
+        <div class="live-analysis-state" id="live-analysis-state">{{ t('racing.live_analysis.loading') }}</div>
+        <div class="table-wrap" id="live-analysis-table-wrap" hidden>
+          <table class="history-table" id="live-analysis-table">
+            <thead id="live-analysis-thead"></thead>
+            <tbody id="live-analysis-tbody"></tbody>
+          </table>
+        </div>
+        {% else %}
+        <p class="live-analysis-empty" id="live-analysis-state">{{ t('racing_live_analysis_coming_soon') }}</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  {{ layout_settings_panel(
+    id_prefix='live-analysis',
+    mode_title=t('racing.live_analysis.layout.mode_title'),
+    table_name_value=t('racing.live_analysis.layout.table_name_value'),
+    zebra_colors=layout_zebra_colors,
+    zebra_color_id=live_layout_settings.zebra_color_id,
+    zebra_enabled=live_layout_settings.zebra_enabled,
+    open=false
+  ) }}
+</div>
+
+<template id="live-analysis-horse-icon-template">
+  <button type="button" class="live-horse-icon"
+          title="{{ t('racing.horse_form.tooltip') }}"
+          aria-label="{{ t('racing.horse_form.tooltip') }}"
+          aria-expanded="false">
+    {{ icon_horse_history() }}
+  </button>
+</template>
+
+{% include "partials/hppv_layout_editor_script.html" %}
+<script>
+(function () {
+  const root = document.getElementById("live-analysis-root");
+  if (!root) return;
+  if (!window.HppvLayoutEditor || !window.HppvRecordsShell || !window.HppvRecordsHeader || !window.HppvRacingLayoutBridge) {
+    throw new Error("live analysis requires layout/records/bridge scripts");
+  }
+  const LAYOUT_KEY = "racing_live_analysis";
+  const WIDTH_MIN = 60, WIDTH_MAX = 600;
+  const UI_LOCALE = document.documentElement.lang || "zh-Hant";
+  const MSG = {
+    loading: {{ t('racing.live_analysis.loading')|tojson }},
+    empty: {{ t('racing.live_analysis.empty')|tojson }},
+    error: {{ t('racing.live_analysis.error')|tojson }},
+    retry: {{ t('racing.live_analysis.retry')|tojson }},
+    layoutSaved: {{ t('soccer.daily.layout.saved')|tojson }},
+    layoutSaveFailed: {{ t('soccer.daily.layout.save_failed')|tojson }},
+    layoutWidthInvalid: {{ t('soccer.daily.layout.width_invalid')|tojson }},
+    layoutSortEmpty: {{ t('soccer.daily.layout.sort_empty')|tojson }},
+    layoutSortAsc: {{ t('soccer.daily.layout.sort_asc')|tojson }},
+    layoutSortDesc: {{ t('soccer.daily.layout.sort_desc')|tojson }},
+    layoutMoveUp: {{ t('soccer.daily.layout.move_up')|tojson }},
+    layoutMoveDown: {{ t('soccer.daily.layout.move_down')|tojson }},
+    sortUnsupported: {{ t('racing.daily.layout.sort_unsupported')|tojson }},
+    {% include "partials/racing_horse_form_msg_keys.html" %}
+  };
+  const SUM_LABEL = {
+    race_no: {{ t('racing.daily.summary.race_no')|tojson }},
+    post_time: {{ t('racing.daily.summary.post_time')|tojson }},
+    race_class: {{ t('racing.daily.summary.race_class')|tojson }},
+    distance: {{ t('racing.daily.summary.distance')|tojson }},
+    event_name: {{ t('racing.daily.summary.event_name')|tojson }},
+  };
+  {% include "partials/racing_daily_col_maps.html" %}
+  const ZEBRA_COLORS = {{ layout_zebra_colors|tojson }};
+
+  let layoutSaved = {{ live_layout_settings|tojson }};
+  let layoutDraft = JSON.parse(JSON.stringify(layoutSaved));
+  let catalog = {{ (live_layout_catalog if live_layout_catalog is defined else [])|tojson }};
+  let meeting = {
+    race_date: {{ race_date|tojson }},
+    race_date_iso: {{ (race_date_iso if race_date_iso is defined else '')|tojson }},
+    racecourse: {{ racecourse|tojson }},
+    racecourse_name: {{ racecourse_name|tojson }},
+  };
+  let selectedRaceNo = {{ selected_race_no|tojson }};
+  let lastRaceSummary = null;
+  let listCtrl = null;
+  let layoutEditor = null;
+  const SORTABLE = {};
+  const stateBox = document.getElementById("live-analysis-state");
+  const tableWrap = document.getElementById("live-analysis-table-wrap");
+  const thead = document.getElementById("live-analysis-thead");
+  const tbody = document.getElementById("live-analysis-tbody");
+  const raceRow = document.getElementById("live-analysis-race-row");
+  const summaryEl = document.getElementById("live-analysis-summary");
+  const horseIconTpl = document.getElementById("live-analysis-horse-icon-template");
+
+  {% include "partials/racing_horse_form_client.html" %}
+
+  function rebuildSortable() {
+    Object.keys(SORTABLE).forEach((k) => delete SORTABLE[k]);
+    (catalog || []).forEach((c) => { SORTABLE[c.key] = !!c.sortable; });
+  }
+  rebuildSortable();
+
+  function visibleColumns() {
+    return ((layoutSaved && layoutSaved.columns) || []).filter((c) => c.visible);
+  }
+
+  function applyZebraCss(settings) {
+    const src = settings || layoutSaved;
+    if (!src || !src.zebra_enabled) {
+      root.style.removeProperty("--hppv-layout-zebra");
+      return;
+    }
+    const found = ZEBRA_COLORS.find((c) => c.id === src.zebra_color_id);
+    if (found) root.style.setProperty("--hppv-layout-zebra", found.css);
+  }
+
+  function setSelectedChip(raceNo) {
+    if (!raceRow) return;
+    raceRow.querySelectorAll(".live-analysis-race-chip").forEach((btn) => {
+      const n = Number(btn.getAttribute("data-race-no"));
+      btn.setAttribute("aria-selected", n === raceNo ? "true" : "false");
+    });
+  }
+
+  function renderRaceChips(races, selected) {
+    if (!raceRow) return;
+    if (!races || !races.length) {
+      raceRow.hidden = true;
+      raceRow.innerHTML = "";
+      return;
+    }
+    raceRow.hidden = false;
+    raceRow.innerHTML = "";
+    races.forEach((r) => {
+      const n = r.race_no;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "live-analysis-race-chip";
+      btn.setAttribute("role", "listitem");
+      btn.setAttribute("data-race-no", String(n));
+      btn.setAttribute("aria-selected", n === selected ? "true" : "false");
+      btn.textContent = String(n);
+      btn.addEventListener("click", () => {
+        if (selectedRaceNo === n) return;
+        selectedRaceNo = n;
+        setSelectedChip(n);
+        if (listCtrl) listCtrl.load();
+      });
+      raceRow.appendChild(btn);
+    });
+  }
+
+  function renderSummary(summary) {
+    if (!summaryEl) return;
+    lastRaceSummary = summary || null;
+    if (!summary) {
+      summaryEl.textContent = "";
+      return;
+    }
+    const parts = [];
+    function add(key, val) {
+      if (val == null || val === "" || val === "—") return;
+      parts.push(
+        '<span class="sum-label">' + (SUM_LABEL[key] || key) + '</span> ' +
+        '<span class="sum-value">' + String(val) + '</span>'
+      );
+    }
+    add("race_no", summary.race_no);
+    add("post_time", summary.post_time);
+    add("race_class", summary.race_class);
+    add("distance", summary.distance);
+    add("event_name", summary.event_name);
+    summaryEl.innerHTML = parts.join('<span class="sep">·</span>');
+  }
+
+  const STICKY_COL_KEYS = { horse_no: true, horse_name: true };
+
+  function syncStickyColumnLefts() {
+    if (!thead || !tbody) return;
+    const headerRow = thead.querySelector("tr");
+    if (!headerRow) return;
+    const stickyThs = Array.from(headerRow.querySelectorAll("th.is-col-sticky"));
+    stickyThs.forEach((th) => th.classList.remove("is-sticky-edge"));
+    tbody.querySelectorAll("td.is-col-sticky").forEach((td) => {
+      td.classList.remove("is-sticky-edge");
+    });
+    let left = 0;
+    stickyThs.forEach((th, i) => {
+      th.style.left = left + "px";
+      const isIcon = th.classList.contains("live-icon-col");
+      const key = th.dataset.key || "";
+      const bodyNodes = isIcon
+        ? tbody.querySelectorAll("td.live-icon-col.is-col-sticky")
+        : tbody.querySelectorAll('td.is-col-sticky[data-key="' + key + '"]');
+      bodyNodes.forEach((td) => {
+        td.style.left = left + "px";
+      });
+      if (i === stickyThs.length - 1) {
+        th.classList.add("is-sticky-edge");
+        bodyNodes.forEach((td) => td.classList.add("is-sticky-edge"));
+      }
+      left += Math.ceil(th.getBoundingClientRect().width) || (isIcon ? 36 : 0);
+    });
+  }
+
+  function renderTable(rows) {
+    applyZebraCss(layoutSaved);
+    closeHorseFormPanels();
+    if (!thead || !tbody || !tableWrap) return;
+    const cols = visibleColumns();
+    thead.innerHTML = "";
+    tbody.innerHTML = "";
+    const trh = document.createElement("tr");
+    const thIcon = document.createElement("th");
+    thIcon.className = "live-icon-col is-col-sticky";
+    thIcon.textContent = "";
+    thIcon.setAttribute("aria-label", MSG.horseTip || "");
+    trh.appendChild(thIcon);
+    if (!window.HppvRecordsHeader) throw new Error("live analysis requires HppvRecordsHeader");
+    const RH = window.HppvRecordsHeader;
+    RH.appendDataColumnHeaders(trh, cols, COL_LABEL);
+    Array.from(trh.querySelectorAll("th[data-key]")).forEach((th) => {
+      if (STICKY_COL_KEYS[th.dataset.key]) th.classList.add("is-col-sticky");
+    });
+    thead.appendChild(trh);
+    RH.bindListCtrlHeader({
+      root: thead,
+      listCtrl: listCtrl,
+      widthMin: WIDTH_MIN,
+      widthMax: WIDTH_MAX,
+      onWidthDrag: function () {
+        syncStickyColumnLefts();
+      },
+      onWidthCommit: function () {
+        requestAnimationFrame(syncStickyColumnLefts);
+      },
+    });
+
+    const zebraBg =
+      getComputedStyle(root).getPropertyValue("--hppv-layout-zebra").trim() || "#f4f6f9";
+    if (!rows || !rows.length) {
+      syncStickyColumnLefts();
+      return;
+    }
+    rows.forEach((row, idx) => {
+      const tr = document.createElement("tr");
+      const rowZebra = !!(layoutSaved && layoutSaved.zebra_enabled && idx % 2 === 1);
+      if (rowZebra) tr.style.background = zebraBg;
+      const tdIcon = document.createElement("td");
+      tdIcon.className = "live-icon-col is-col-sticky";
+      if (rowZebra) tdIcon.style.background = zebraBg;
+      else tdIcon.style.background = "#fff";
+      if (horseIconTpl && horseIconTpl.content) {
+        const btn = horseIconTpl.content.firstElementChild.cloneNode(true);
+        if (!btn || btn.tagName !== "BUTTON") {
+          throw new Error("live analysis horse icon template must be a button");
+        }
+        btn.classList.add("live-horse-icon");
+        btn.setAttribute("aria-expanded", "false");
+        btn.addEventListener("click", (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          toggleHorseForm(tr, row, btn);
+          requestAnimationFrame(syncStickyColumnLefts);
+        });
+        tdIcon.appendChild(btn);
+      }
+      tr.appendChild(tdIcon);
+      cols.forEach((c) => {
+        const td = document.createElement("td");
+        const w = c.width || 100;
+        td.style.width = w + "px";
+        td.style.minWidth = w + "px";
+        td.dataset.key = c.key;
+        if (STICKY_COL_KEYS[c.key]) {
+          td.classList.add("is-col-sticky");
+          td.style.background = rowZebra ? zebraBg : "#fff";
+        }
+        td.textContent = RH.formatRacingCell(c.key, row[c.key]);
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+    syncStickyColumnLefts();
+  }
+
+  listCtrl = window.HppvRecordsShell.createList({
+    recordsUrl: "/api/records/racing/racing_live_analysis",
+    pagerMode: "none",
+    autoBindSearch: false,
+    autoBindPager: false,
+    els: {
+      state: stateBox,
+      tableWrap: tableWrap,
+    },
+    messages: {
+      loading: MSG.loading,
+      empty: MSG.empty,
+      error: MSG.error,
+      retry: MSG.retry,
+    },
+    getLayout: function () { return layoutSaved; },
+    getDraftLayout: function () { return layoutDraft; },
+    getSortableMap: function () { return SORTABLE; },
+    widthMin: WIDTH_MIN,
+    widthMax: WIDTH_MAX,
+    buildParams: function () {
+      const params = new URLSearchParams();
+      if (selectedRaceNo != null) params.set("race_no", String(selectedRaceNo));
+      if (meeting) {
+        const d = meeting.race_date_iso || meeting.race_date;
+        if (d && d !== "—") params.set("date", d);
+        if (meeting.racecourse) params.set("racecourse", meeting.racecourse);
+      }
+      return params;
+    },
+    normalizeResponse: function (data) {
+      return { sort: data.sort, totalCount: (data.rows && data.rows.length) || 0 };
+    },
+    beforeFetch: function () {
+      if (summaryEl) summaryEl.innerHTML = "";
+      lastRaceSummary = null;
+      closeHorseFormPanels();
+      return true;
+    },
+    onSuccess: function (data) {
+      if (data.layout_settings) {
+        layoutSaved = data.layout_settings;
+        layoutDraft = JSON.parse(JSON.stringify(layoutSaved));
+      }
+      if (Array.isArray(data.catalog) && data.catalog.length) {
+        catalog = data.catalog;
+        rebuildSortable();
+      }
+      if (data.meeting) {
+        meeting = data.meeting;
+        const dateEl = document.getElementById("live-meta-date");
+        const venueEl = document.getElementById("live-meta-venue");
+        if (dateEl) dateEl.textContent = meeting.race_date || "—";
+        if (venueEl) venueEl.textContent = meeting.racecourse_name || meeting.racecourse || "—";
+      }
+      if (data.selected_race_no != null) selectedRaceNo = data.selected_race_no;
+      if (Array.isArray(data.races)) {
+        renderRaceChips(data.races, selectedRaceNo);
+      } else {
+        setSelectedChip(selectedRaceNo);
+      }
+      renderSummary(data.summary || null);
+    },
+    afterLayoutSync: function (data) {
+      if (layoutEditor) layoutEditor.replaceSettings(layoutSaved);
+      if (data && data.rows && data.rows.length) renderTable(data.rows);
+    },
+    persistLayoutSort: async function (layout) {
+      const Bridge = window.HppvRacingLayoutBridge;
+      const data = await Bridge.persistLayout("racing", LAYOUT_KEY, layout);
+      const st = Bridge.applyLayoutPayload(
+        {
+          layoutSaved: layoutSaved,
+          layoutDraft: layoutDraft,
+          catalog: catalog,
+          rebuildSortable: rebuildSortable,
+          layoutEditor: layoutEditor,
+        },
+        data
+      );
+      layoutSaved = st.layoutSaved;
+      layoutDraft = st.layoutDraft;
+      catalog = st.catalog;
+      return layoutSaved;
+    },
+  });
+
+  layoutEditor = window.HppvLayoutEditor.create(Object.assign({
+    ids: {
+      mode: "live-analysis-layout-mode",
+      openBtn: "btn-live-analysis-layout",
+      cancelBtn: "live-analysis-layout-cancel",
+      saveBtn: "live-analysis-layout-save",
+      colsBody: "live-analysis-layout-cols-body",
+      zebraColor: "live-analysis-layout-zebra-color",
+      zebraEnable: "live-analysis-layout-zebra-enable",
+      fontFamily: "live-analysis-layout-font-family",
+      fontSize: "live-analysis-layout-font-size",
+      status: "live-analysis-layout-status",
+      toast: "live-analysis-layout-toast",
+      listMode: "live-analysis-list-mode",
+    },
+    messages: window.HppvRacingLayoutBridge.editorMessagesFromMsg(MSG),
+    colLabels: COL_LABEL,
+    colDescs: COL_DESC,
+    sortableMap: SORTABLE,
+    zebraColors: ZEBRA_COLORS,
+    widthMin: WIDTH_MIN,
+    widthMax: WIDTH_MAX,
+    locale: UI_LOCALE,
+    initialSettings: layoutSaved,
+    autoBind: { open: true, cancel: true, save: true, zebra: true },
+    applyZebraCss: applyZebraCss,
+    onModeChange: function (on) {
+      root.classList.toggle("is-layout-mode", !!on);
+      const btn = document.getElementById("btn-live-analysis-layout");
+      if (btn) btn.setAttribute("aria-expanded", on ? "true" : "false");
+    },
+    save: async function (draft) {
+      const Bridge = window.HppvRacingLayoutBridge;
+      const data = await Bridge.persistLayout("racing", LAYOUT_KEY, draft);
+      const st = Bridge.applyLayoutPayload(
+        {
+          layoutSaved: layoutSaved,
+          layoutDraft: layoutDraft,
+          catalog: catalog,
+          rebuildSortable: rebuildSortable,
+        },
+        data
+      );
+      layoutSaved = st.layoutSaved;
+      layoutDraft = st.layoutDraft;
+      catalog = st.catalog;
+      return layoutSaved;
+    },
+    onAfterSave: async function () {
+      if (listCtrl) await listCtrl.load();
+    },
+  }, window.HppvRacingLayoutBridge.typographyEditorFields({
+    initialTypography: {{ list_typography|tojson }},
+  })));
+
+  if (raceRow) {
+    raceRow.querySelectorAll(".live-analysis-race-chip").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const n = Number(btn.getAttribute("data-race-no"));
+        if (!Number.isFinite(n) || selectedRaceNo === n) return;
+        selectedRaceNo = n;
+        setSelectedChip(n);
+        if (listCtrl) listCtrl.load();
+      });
+    });
+  }
+
+  window.addEventListener("resize", function () {
+    syncStickyColumnLefts();
+  });
+
+  if (selectedRaceNo != null || (meeting && meeting.racecourse)) {
+    listCtrl.load();
+  }
+})();
+</script>
+{% endblock %}

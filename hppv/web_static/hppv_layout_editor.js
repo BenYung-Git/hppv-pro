@@ -61,9 +61,27 @@
     }
     this.layoutDraft = deepClone(this.layoutSaved);
     this.saveFn = requireFn(cfg, "save", cfg.save);
+    this.saveTypographyFn = requireFn(cfg, "saveTypography", cfg.saveTypography);
     this.onAfterSave = cfg.onAfterSave;
     this.onModeChange = cfg.onModeChange;
     this.applyZebraCss = requireFn(cfg, "applyZebraCss", cfg.applyZebraCss);
+    this.applyListTypographyCss = requireFn(
+      cfg,
+      "applyListTypographyCss",
+      cfg.applyListTypographyCss
+    );
+    this.typographySaved = deepClone(
+      requireObject(cfg, "initialTypography", cfg.initialTypography)
+    );
+    if (
+      !this.typographySaved.list_font_family ||
+      !this.typographySaved.list_font_size
+    ) {
+      throw new Error(
+        "HppvLayoutEditor initialTypography requires list_font_family and list_font_size"
+      );
+    }
+    this.typographyDraft = deepClone(this.typographySaved);
     this.autoBind = requireObject(cfg, "autoBind", cfg.autoBind);
     for (const k of ["open", "cancel", "save", "zebra"]) {
       if (typeof this.autoBind[k] !== "boolean") {
@@ -80,6 +98,8 @@
       colsBody: requireEl(this.ids.colsBody, "ids.colsBody"),
       zebraColor: requireEl(this.ids.zebraColor, "ids.zebraColor"),
       zebraEnable: requireEl(this.ids.zebraEnable, "ids.zebraEnable"),
+      fontFamily: requireEl(this.ids.fontFamily, "ids.fontFamily"),
+      fontSize: requireEl(this.ids.fontSize, "ids.fontSize"),
       status: requireEl(this.ids.status, "ids.status"),
     };
     if (this.ids.toast) {
@@ -146,6 +166,31 @@
     this.els.zebraEnable.checked = !!this.layoutDraft.zebra_enabled;
   };
 
+  HppvLayoutEditor.prototype.readTypographyFromControls = function () {
+    return {
+      list_font_family: String(this.els.fontFamily.value || ""),
+      list_font_size: String(this.els.fontSize.value || ""),
+    };
+  };
+
+  HppvLayoutEditor.prototype.syncTypographyControls = function () {
+    const src = this.typographyDraft || this.typographySaved;
+    if (!src) return;
+    this.els.fontFamily.value = src.list_font_family;
+    this.els.fontSize.value = src.list_font_size;
+  };
+
+  HppvLayoutEditor.prototype.previewTypography = function () {
+    this.typographyDraft = this.readTypographyFromControls();
+    this.applyListTypographyCss(this.typographyDraft);
+  };
+
+  HppvLayoutEditor.prototype.restoreTypographyFromSaved = function () {
+    this.typographyDraft = deepClone(this.typographySaved);
+    this.syncTypographyControls();
+    this.applyListTypographyCss(this.typographySaved);
+  };
+
   HppvLayoutEditor.prototype.showToast = function (text) {
     const el = this.els.toast;
     if (!el) return;
@@ -166,10 +211,13 @@
       this.els.mode.removeAttribute("hidden");
       if (this.els.listMode) this.els.listMode.setAttribute("hidden", "hidden");
       this.layoutDraft = deepClone(this.layoutSaved);
+      this.typographyDraft = deepClone(this.typographySaved);
       this.syncZebraControls();
+      this.syncTypographyControls();
       this.els.status.textContent = "";
       this.render();
     } else {
+      this.restoreTypographyFromSaved();
       this.els.mode.setAttribute("hidden", "hidden");
       if (this.els.listMode) this.els.listMode.removeAttribute("hidden");
     }
@@ -226,7 +274,11 @@
         self.messages.moveDown +
         '">↓</button>' +
         "</td>";
-      tr.children[2].textContent = self.colLabels[col.key];
+      const labelText = self.colLabels[col.key];
+      tr.children[2].textContent =
+        window.HppvRecordsHeader && window.HppvRecordsHeader.stripHeaderPercent
+          ? window.HppvRecordsHeader.stripHeaderPercent(labelText)
+          : labelText;
       tr.children[3].textContent = self.colDescs[col.key];
       const widthInput = tr.querySelector(".lay-width");
       widthInput.value = String(col.width);
@@ -312,6 +364,7 @@
     if (this.autoBind.cancel) {
       this.els.cancelBtn.addEventListener("click", () => {
         self.layoutDraft = deepClone(self.layoutSaved);
+        self.restoreTypographyFromSaved();
         self.syncZebraControls();
         self.els.status.textContent = "";
         self.setMode(false);
@@ -335,8 +388,21 @@
           if (!saved || !Array.isArray(saved.columns)) {
             throw new Error("HppvLayoutEditor save() must return settings with columns");
           }
+          const typo = await self.saveTypographyFn(self.readTypographyFromControls());
+          if (
+            !typo ||
+            !typo.list_font_family ||
+            !typo.list_font_size
+          ) {
+            throw new Error(
+              "HppvLayoutEditor saveTypography() must return list_font_family and list_font_size"
+            );
+          }
           self.layoutSaved = deepClone(saved);
           self.layoutDraft = deepClone(saved);
+          self.typographySaved = deepClone(typo);
+          self.typographyDraft = deepClone(typo);
+          self.applyListTypographyCss(self.typographySaved);
           self.els.status.textContent = "";
           self.setMode(false);
           self.showToast(self.messages.saveOk);
@@ -361,6 +427,8 @@
         self.render();
       });
     }
+    this.els.fontFamily.addEventListener("change", () => self.previewTypography());
+    this.els.fontSize.addEventListener("change", () => self.previewTypography());
   };
 
   HppvLayoutEditor.prototype.getSettings = function () {

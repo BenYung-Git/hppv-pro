@@ -158,6 +158,20 @@ def ensure_soccer_task_settings_columns(conn: sqlite3.Connection) -> list[str]:
     return added
 
 
+def ensure_soccer_task_settings_table(db_path: Path) -> None:
+    """
+    Lightweight ensure for task scheduler hot paths.
+
+    Creates / upgrades only ``soccer_task_settings``. Does not run full
+    ``init_soccer_db`` (no translations seed / label renames).
+    """
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    with get_connection(db_path) as conn:
+        if not table_exists(conn, SOCCER_TASK_SETTINGS_TABLE):
+            conn.executescript(soccer_task_settings_schema_sql())
+        ensure_soccer_task_settings_columns(conn)
+
+
 def report_task_settings_schema_diff(conn: sqlite3.Connection) -> str | None:
     if not table_exists(conn, SOCCER_TASK_SETTINGS_TABLE):
         return None

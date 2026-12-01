@@ -30,55 +30,7 @@
     exportNoRace: {{ t('racing.daily.export.no_race')|tojson }},
     exportNoRows: {{ t('racing.daily.export.no_rows')|tojson }},
     raceCardLabel: {{ t('racing.daily.race_card.label')|tojson }},
-    horseTip: {{ t('racing.horse_form.tooltip')|tojson }},
-    horseFormTitle: {{ t('racing.horse_form.title')|tojson }},
-    horseFormCutoff: {{ t('racing.horse_form.cutoff')|tojson }},
-    horseFormSameDistance: {{ t('racing.horse_form.same_distance')|tojson }},
-    horseFormRecent: {{ t('racing.horse_form.recent')|tojson }},
-    horseFormSummary: {{ t('racing.horse_form.summary')|tojson }},
-    horseFormSummarySt: {{ t('racing.horse_form.summary_st')|tojson }},
-    horseFormOtherStatsLine: {{ t('racing.horse_form.other_stats.line')|tojson }},
-    horseFormOtherStatsHv: {{ t('racing.horse_form.other_stats.hv')|tojson }},
-    horseFormOtherStatsSt: {{ t('racing.horse_form.other_stats.st')|tojson }},
-    horseFormOtherStatsAwt: {{ t('racing.horse_form.other_stats.awt')|tojson }},
-    horseFormSameVenueDistanceWin: {{ t('racing.horse_form.same_venue_distance_win')|tojson }},
-    horseFormLimit: {{ t('racing.horse_form.limit')|tojson }},
-    horseFormRecentLimitAll: {{ t('racing.horse_form.recent_limit_all')|tojson }},
-    horseFormRecentLimitN: {{ t('racing.horse_form.recent_limit_n')|tojson }},
-    horseFormFilterAll: {{ t('racing.horse_form.filter_all')|tojson }},
-    horseFormFilterVenue: {{ t('racing.horse_form.filter_same_venue')|tojson }},
-    horseFormFilterDistance: {{ t('racing.horse_form.filter_same_distance')|tojson }},
-    horseFormColDate: {{ t('racing.horse_form.col.date')|tojson }},
-    horseFormColVenue: {{ t('racing.horse_form.col.venue')|tojson }},
-    horseFormColDistance: {{ t('racing.horse_form.col.distance')|tojson }},
-    horseFormColClass: {{ t('racing.horse_form.col.class')|tojson }},
-    horseFormColDraw: {{ t('racing.horse_form.col.draw')|tojson }},
-    horseFormColHandicap: {{ t('racing.horse_form.col.handicap')|tojson }},
-    horseFormColJockey: {{ t('racing.horse_form.col.jockey')|tojson }},
-    horseFormColRating: {{ t('racing.horse_form.col.rating')|tojson }},
-    horseFormColFinish: {{ t('racing.horse_form.col.finish')|tojson }},
-    horseFormColRunning: {{ t('racing.horse_form.col.running')|tojson }},
-    horseFormColTime: {{ t('racing.horse_form.col.time')|tojson }},
-    horseFormColOdds: {{ t('racing.horse_form.col.odds')|tojson }},
-    horseFormStatFirst: {{ t('racing.horse_form.stat.first')|tojson }},
-    horseFormStatSecond: {{ t('racing.horse_form.stat.second')|tojson }},
-    horseFormStatThird: {{ t('racing.horse_form.stat.third')|tojson }},
-    horseFormStatFourth: {{ t('racing.horse_form.stat.fourth')|tojson }},
-    horseFormStatOther: {{ t('racing.horse_form.stat.other')|tojson }},
-    horseFormStatWithdrawn: {{ t('racing.horse_form.stat.withdrawn')|tojson }},
-    horseFormStatUnknown: {{ t('racing.horse_form.stat.unknown')|tojson }},
-    horseFormStatWinRate: {{ t('racing.horse_form.stat.win_rate')|tojson }},
-    horseFormStatPlaceRate: {{ t('racing.horse_form.stat.place_rate')|tojson }},
-    horseFormStatValid: {{ t('racing.horse_form.stat.valid')|tojson }},
-    horseFormStatNoValid: {{ t('racing.horse_form.stat.no_valid')|tojson }},
-    horseFormPlayedOf: {{ t('racing.horse_form.played_of')|tojson }},
-    horseFormHandicapStatsToday: {{ t('racing.horse_form.handicap_stats.today')|tojson }},
-    horseFormHandicapStatsGe: {{ t('racing.horse_form.handicap_stats.ge')|tojson }},
-    horseFormHandicapStatsLe: {{ t('racing.horse_form.handicap_stats.le')|tojson }},
-    horseFormLoading: {{ t('racing.horse_form.loading')|tojson }},
-    horseFormEmpty: {{ t('racing.horse_form.empty')|tojson }},
-    horseFormError: {{ t('racing.horse_form.error')|tojson }},
-    horseFormRetry: {{ t('racing.horse_form.retry')|tojson }},
+    {% include "partials/racing_horse_form_msg_keys.html" %}
     classDemoted: {{ t('racing.daily.class_drop.demoted')|tojson }},
     classDropRun: {{ t('racing.daily.class_drop.drop_run')|tojson }},
     classPromoted: {{ t('racing.daily.class_drop.promoted')|tojson }},
@@ -96,86 +48,7 @@
     going: {{ t('racing.daily.summary.going')|tojson }},
     event_name: {{ t('racing.daily.summary.event_name')|tojson }},
   };
-  const COL_LABEL = {
-    id: {{ t('racing.daily.col.id')|tojson }},
-    race_date: {{ t('racing.daily.col.race_date')|tojson }},
-    racecourse: {{ t('racing.daily.col.racecourse')|tojson }},
-    racecourse_name: {{ t('racing.daily.col.racecourse_name')|tojson }},
-    race_no: {{ t('racing.daily.col.race_no')|tojson }},
-    reserve: {{ t('racing.daily.col.reserve')|tojson }},
-    horse_id: {{ t('racing.daily.col.horse_id')|tojson }},
-    horse_no: {{ t('racing.daily.col.horse_no')|tojson }},
-    horse_name: {{ t('racing.daily.col.horse_name')|tojson }},
-    finish_pos: {{ t('racing.daily.col.finish_pos')|tojson }},
-    draw: {{ t('racing.daily.col.draw')|tojson }},
-    jockey: {{ t('racing.daily.col.jockey')|tojson }},
-    trainer: {{ t('racing.daily.col.trainer')|tojson }},
-    handicap: {{ t('racing.daily.col.handicap')|tojson }},
-    rating: {{ t('racing.daily.col.rating')|tojson }},
-    horse_weight: {{ t('racing.daily.col.horse_weight')|tojson }},
-    gear: {{ t('racing.daily.col.gear')|tojson }},
-    predicted_odds: {{ t('racing.daily.col.predicted_odds')|tojson }},
-    immediate_odds: {{ t('racing.daily.col.immediate_odds')|tojson }},
-    odds_diff: {{ t('racing.daily.col.odds_diff')|tojson }},
-    weighted_win_rate: {{ t('racing.daily.col.weighted_win_rate')|tojson }},
-    smoothed_weighted_rate: {{ t('racing.daily.col.smoothed_weighted_rate')|tojson }},
-    same_distance_win_rate: {{ t('racing.daily.col.same_distance_win_rate')|tojson }},
-    same_distance_place_rate: {{ t('racing.daily.col.same_distance_place_rate')|tojson }},
-    draw_win_rate: {{ t('racing.daily.col.draw_win_rate')|tojson }},
-    draw_place_rate: {{ t('racing.daily.col.draw_place_rate')|tojson }},
-    attainment_rate: {{ t('racing.daily.col.attainment_rate')|tojson }},
-    event_name: {{ t('racing.daily.col.event_name')|tojson }},
-    calendar_date: {{ t('racing.daily.col.calendar_date')|tojson }},
-    weekday: {{ t('racing.daily.col.weekday')|tojson }},
-    meeting_venue: {{ t('racing.daily.col.meeting_venue')|tojson }},
-    post_time: {{ t('racing.daily.col.post_time')|tojson }},
-    race_course_area: {{ t('racing.daily.col.race_course_area')|tojson }},
-    track_name: {{ t('racing.daily.col.track_name')|tojson }},
-    distance: {{ t('racing.daily.col.distance')|tojson }},
-    prize_money: {{ t('racing.daily.col.prize_money')|tojson }},
-    rating_range: {{ t('racing.daily.col.rating_range')|tojson }},
-    race_class: {{ t('racing.daily.col.race_class')|tojson }},
-  };
-  const COL_DESC = {
-    id: {{ t('racing.daily.col.desc.id')|tojson }},
-    race_date: {{ t('racing.daily.col.desc.race_date')|tojson }},
-    racecourse: {{ t('racing.daily.col.desc.racecourse')|tojson }},
-    racecourse_name: {{ t('racing.daily.col.desc.racecourse_name')|tojson }},
-    race_no: {{ t('racing.daily.col.desc.race_no')|tojson }},
-    reserve: {{ t('racing.daily.col.desc.reserve')|tojson }},
-    horse_id: {{ t('racing.daily.col.desc.horse_id')|tojson }},
-    horse_no: {{ t('racing.daily.col.desc.horse_no')|tojson }},
-    horse_name: {{ t('racing.daily.col.desc.horse_name')|tojson }},
-    finish_pos: {{ t('racing.daily.col.desc.finish_pos')|tojson }},
-    draw: {{ t('racing.daily.col.desc.draw')|tojson }},
-    jockey: {{ t('racing.daily.col.desc.jockey')|tojson }},
-    trainer: {{ t('racing.daily.col.desc.trainer')|tojson }},
-    handicap: {{ t('racing.daily.col.desc.handicap')|tojson }},
-    rating: {{ t('racing.daily.col.desc.rating')|tojson }},
-    horse_weight: {{ t('racing.daily.col.desc.horse_weight')|tojson }},
-    gear: {{ t('racing.daily.col.desc.gear')|tojson }},
-    predicted_odds: {{ t('racing.daily.col.desc.predicted_odds')|tojson }},
-    immediate_odds: {{ t('racing.daily.col.desc.immediate_odds')|tojson }},
-    odds_diff: {{ t('racing.daily.col.desc.odds_diff')|tojson }},
-    weighted_win_rate: {{ t('racing.daily.col.desc.weighted_win_rate')|tojson }},
-    smoothed_weighted_rate: {{ t('racing.daily.col.desc.smoothed_weighted_rate')|tojson }},
-    same_distance_win_rate: {{ t('racing.daily.col.desc.same_distance_win_rate')|tojson }},
-    same_distance_place_rate: {{ t('racing.daily.col.desc.same_distance_place_rate')|tojson }},
-    draw_win_rate: {{ t('racing.daily.col.desc.draw_win_rate')|tojson }},
-    draw_place_rate: {{ t('racing.daily.col.desc.draw_place_rate')|tojson }},
-    attainment_rate: {{ t('racing.daily.col.desc.attainment_rate')|tojson }},
-    event_name: {{ t('racing.daily.col.desc.event_name')|tojson }},
-    calendar_date: {{ t('racing.daily.col.desc.calendar_date')|tojson }},
-    weekday: {{ t('racing.daily.col.desc.weekday')|tojson }},
-    meeting_venue: {{ t('racing.daily.col.desc.meeting_venue')|tojson }},
-    post_time: {{ t('racing.daily.col.desc.post_time')|tojson }},
-    race_course_area: {{ t('racing.daily.col.desc.race_course_area')|tojson }},
-    track_name: {{ t('racing.daily.col.desc.track_name')|tojson }},
-    distance: {{ t('racing.daily.col.desc.distance')|tojson }},
-    prize_money: {{ t('racing.daily.col.desc.prize_money')|tojson }},
-    rating_range: {{ t('racing.daily.col.desc.rating_range')|tojson }},
-    race_class: {{ t('racing.daily.col.desc.race_class')|tojson }},
-  };
+  {% include "partials/racing_daily_col_maps.html" %}
   const ZEBRA_COLORS = {{ layout_zebra_colors|tojson }};
   const matchesPanel = document.getElementById("racing-tab-panel-matches");
   const raceCardsEl = document.getElementById("racing-daily-race-cards");
@@ -292,11 +165,11 @@
   function applyZebraCss(settings) {
     const src = settings || layoutSaved;
     if (!src || !src.zebra_enabled) {
-      root.style.removeProperty("--racing-layout-zebra");
+      root.style.removeProperty("--hppv-layout-zebra");
       return;
     }
     const found = ZEBRA_COLORS.find((c) => c.id === src.zebra_color_id);
-    if (found) root.style.setProperty("--racing-layout-zebra", found.css);
+    if (found) root.style.setProperty("--hppv-layout-zebra", found.css);
   }
 
   function raceLabel(n) {
@@ -374,469 +247,11 @@
     throw new Error("racing daily horse icon template missing");
   }
 
-  // ---- Horse form accordion (mirrors soccer match-form) ----
-  let horseFormOpenKey = null;
-  let horseFormFetchSeq = 0;
-  const horseFormCache = Object.create(null);
-  const HORSE_FORM_LIMIT_OPTIONS = {{ (horse_form_limit_options if horse_form_limit_options is defined else [])|tojson }};
-  const HORSE_FORM_LIMIT_DEFAULT = {{ (horse_form_limit if horse_form_limit is defined else none)|tojson }};
-  if (!Array.isArray(HORSE_FORM_LIMIT_OPTIONS) || !HORSE_FORM_LIMIT_OPTIONS.length) {
-    throw new Error("horse form limit options missing");
-  }
-  if (HORSE_FORM_LIMIT_DEFAULT == null || HORSE_FORM_LIMIT_OPTIONS.indexOf(HORSE_FORM_LIMIT_DEFAULT) < 0) {
-    throw new Error("horse form default limit missing");
-  }
-  const horseFormFilters = {
-    limit: HORSE_FORM_LIMIT_DEFAULT,
-    recent_limit: "12",
-  };
+  {% include "partials/racing_horse_form_client.html" %}
 
-  function hfEsc(s) {
-    return String(s == null ? "" : s)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
-  }
-
-  function horseFormRowKey(row) {
-    return [
-      row.horse_id || "",
-      meeting && (meeting.race_date_iso || meeting.race_date) || "",
-      meeting && meeting.racecourse || "",
-      selectedRaceNo != null ? String(selectedRaceNo) : "",
-      row.horse_no || "",
-    ].join("|");
-  }
-
-  function closeHorseFormPanels() {
-    horseFormOpenKey = null;
-    document.querySelectorAll("tr.horse-form-expand").forEach((el) => el.remove());
-    document.querySelectorAll(".racing-daily-horse-icon.is-open").forEach((btn) => {
-      btn.classList.remove("is-open");
-      btn.setAttribute("aria-expanded", "false");
-    });
-  }
-
-  function hfLimitOptions(fromPayload) {
-    const raw = Array.isArray(fromPayload) && fromPayload.length
-      ? fromPayload
-      : HORSE_FORM_LIMIT_OPTIONS;
-    return raw.map(function (n) {
-      return { value: n, label: String(n) };
-    });
-  }
-
-  function hfRecentLimitOptions(fromPayload) {
-    const raw = Array.isArray(fromPayload) && fromPayload.length
-      ? fromPayload
-      : ["all", 12, 20, 30];
-    return raw.map(function (v) {
-      const key = String(v);
-      if (key === "all") {
-        return { value: "all", label: MSG.horseFormRecentLimitAll || "全部" };
-      }
-      const label = String(MSG.horseFormRecentLimitN || "{n} 場").replace("{n}", key);
-      return { value: key, label: label };
-    });
-  }
-
-  function hfRecentLimitSelectHtml(value, options) {
-    let html = '<select class="hf-recent-limit" data-hf-key="recent_limit" aria-label="' +
-      hfEsc(MSG.horseFormLimit) + '">';
-    (options || []).forEach(function (opt) {
-      html += '<option value="' + hfEsc(opt.value) + '"' +
-        (String(opt.value) === String(value) ? " selected" : "") + ">" +
-        hfEsc(opt.label) + "</option>";
-    });
-    return html + "</select>";
-  }
-
-  function hfPlaceHeaderStatsHtml(rows) {
-    // 有效出賽＋名次芯片：分母＝該樣本實際場數（含退出）。
-    const list = rows || [];
-    const total = list.length;
-    const s = hfSameDistancePlaceSummary(list);
-    const playedOf = String(MSG.horseFormPlayedOf || "").replace("{total}", String(total));
-    const validText = MSG.horseFormStatValid + " " + s.valid_played + playedOf +
-      (!(s.valid_played > 0) ? " · " + MSG.horseFormStatNoValid : "");
-    return '<span class="hf-valid-highlight">' + hfEsc(validText) + "</span>" +
-      '<span class="hf-stat-chips hf-section-stat-chips">' +
-      hfStatChip(MSG.horseFormStatFirst + " " + s.first, "is-first") +
-      hfStatChip(MSG.horseFormStatSecond + " " + s.second, "is-second") +
-      hfStatChip(MSG.horseFormStatThird + " " + s.third, "is-third") +
-      hfStatChip(MSG.horseFormStatFourth + " " + s.fourth, "is-fourth") +
-      hfStatChip(MSG.horseFormStatOther + " " + s.other, "") +
-      hfStatChip(MSG.horseFormStatWithdrawn + " " + s.withdrawn, "is-withdrawn") +
-      (s.unknown ? hfStatChip(MSG.horseFormStatUnknown + " " + s.unknown, "") : "") +
-      "</span>";
-  }
-
-  const HF_COL_WIDTH_KEY = "hppv.racing.horse_form.col_widths.v1";
-  const HF_COL_DEFAULT_WIDTHS = {
-    race_date: 110,
-    venue: 90,
-    distance: 90,
-    class_band: 90,
-    draw: 70,
-    handicap: 70,
-    jockey: 110,
-    rating: 70,
-    finish_pos: 80,
-    running_pos: 120,
-    time: 90,
-    win_odds: 80,
-  };
-  const HF_COLS_FULL = [
-    { key: "race_date", label: MSG.horseFormColDate, field: "race_date" },
-    { key: "venue", label: MSG.horseFormColVenue, field: "venue" },
-    { key: "distance", label: MSG.horseFormColDistance, field: "distance" },
-    { key: "class_band", label: MSG.horseFormColClass, field: "class_band" },
-    { key: "draw", label: MSG.horseFormColDraw, field: "draw" },
-    { key: "handicap", label: MSG.horseFormColHandicap, field: "handicap" },
-    { key: "jockey", label: MSG.horseFormColJockey, field: "jockey" },
-    { key: "rating", label: MSG.horseFormColRating, field: "rating" },
-    { key: "finish_pos", label: MSG.horseFormColFinish, field: "finish_pos" },
-    { key: "running_pos", label: MSG.horseFormColRunning, field: "running_pos" },
-    { key: "time", label: MSG.horseFormColTime, field: "time" },
-    { key: "win_odds", label: MSG.horseFormColOdds, field: "win_odds" },
-  ];
-  const HF_COLS_COMPACT = HF_COLS_FULL.filter(function (c) {
-    return c.key !== "venue" && c.key !== "distance" && c.key !== "class_band";
-  });
-
-  function hfClampColWidth(w) {
-    const n = Math.round(Number(w));
-    if (!Number.isFinite(n)) return WIDTH_MIN;
-    return Math.max(WIDTH_MIN, Math.min(WIDTH_MAX, n));
-  }
-
-  function hfLoadColWidths() {
-    const out = Object.assign({}, HF_COL_DEFAULT_WIDTHS);
-    try {
-      const raw = localStorage.getItem(HF_COL_WIDTH_KEY);
-      if (!raw) return out;
-      const parsed = JSON.parse(raw);
-      if (!parsed || typeof parsed !== "object") return out;
-      Object.keys(HF_COL_DEFAULT_WIDTHS).forEach(function (key) {
-        if (parsed[key] != null) out[key] = hfClampColWidth(parsed[key]);
-      });
-    } catch (_e) { /* keep defaults */ }
-    return out;
-  }
-
-  function hfSaveColWidth(key, width) {
-    if (!Object.prototype.hasOwnProperty.call(HF_COL_DEFAULT_WIDTHS, key)) return;
-    const widths = hfLoadColWidths();
-    widths[key] = hfClampColWidth(width);
-    try {
-      localStorage.setItem(HF_COL_WIDTH_KEY, JSON.stringify(widths));
-    } catch (_e) { /* ignore quota */ }
-  }
-
-  function hfWidthStyle(w) {
-    const px = hfClampColWidth(w) + "px";
-    return "width:" + px + ";min-width:" + px;
-  }
-
-  function hfFormTableHtml(rows, opts) {
-    const list = rows || [];
-    // 同場同程：馬場／途程／班次已由篩選固定，不顯示。
-    const compact = !!(opts && opts.omitVenueDistanceClass);
-    const cols = compact ? HF_COLS_COMPACT : HF_COLS_FULL;
-    const widths = hfLoadColWidths();
-    const colCount = cols.length;
-    let html = '<div class="hf-table-scroll"><table class="hf-table"><thead><tr>';
-    cols.forEach(function (c) {
-      html += '<th data-key="' + hfEsc(c.key) + '" style="' + hfWidthStyle(widths[c.key]) + '">' +
-        hfEsc(c.label) + "</th>";
-    });
-    html += "</tr></thead><tbody>";
-    if (!list.length) {
-      html += '<tr><td colspan="' + colCount + '"><div class="hf-state">' +
-        hfEsc(MSG.horseFormEmpty) + "</div></td></tr>";
-    } else {
-      list.forEach(function (r) {
-        html += "<tr>";
-        cols.forEach(function (c) {
-          html += '<td style="' + hfWidthStyle(widths[c.key]) + '">' +
-            hfEsc(r[c.field]) + "</td>";
-        });
-        html += "</tr>";
-      });
-    }
-    html += "</tbody></table></div>";
-    return html;
-  }
-
-  function hfBindColResize(host) {
-    if (!host || !window.HppvRecordsHeader) return;
-    host.querySelectorAll("table.hf-table thead").forEach(function (thead) {
-      window.HppvRecordsHeader.bindHeaderResize({
-        root: thead,
-        widthMin: WIDTH_MIN,
-        widthMax: WIDTH_MAX,
-        onCommit: function (key, width) {
-          hfSaveColWidth(key, width);
-          // Keep both tables in sync for the same column key.
-          host.querySelectorAll('table.hf-table th[data-key="' + key + '"]').forEach(function (th) {
-            window.HppvRecordsHeader.applyWidthToColumnCells(th, hfClampColWidth(width));
-          });
-        },
-      });
-    });
-  }
-
-  function hfRateText(rate) {
-    if (rate == null || rate === "" || rate === "—") return "—";
-    const n = Number(rate);
-    if (!Number.isFinite(n)) return "—";
-    return (n * 100).toFixed(1) + "%";
-  }
-
-  function hfSameDistancePlaceSummary(rows) {
-    // 同場同程樣本名次統計（與 summarize_places 一致）。
-    const s = {
-      first: 0, second: 0, third: 0, fourth: 0, other: 0, withdrawn: 0, unknown: 0, valid_played: 0,
-    };
-    (rows || []).forEach(function (r) {
-      const b = String((r && r.place_bucket) || "");
-      if (b === "first") s.first += 1;
-      else if (b === "second") s.second += 1;
-      else if (b === "third") s.third += 1;
-      else if (b === "fourth") s.fourth += 1;
-      else if (b === "other") s.other += 1;
-      else if (b === "withdrawn") s.withdrawn += 1;
-      else s.unknown += 1;
-    });
-    s.valid_played = s.first + s.second + s.third + s.fourth + s.other;
-    return s;
-  }
-
-  function hfStatChip(text, cls) {
-    return '<span class="hf-stat-chip' + (cls ? " " + cls : "") + '">' + hfEsc(text) + "</span>";
-  }
-
-  function hfSameDistanceHeaderStatsHtml(rows) {
-    // 第 1 區：同場同程樣本。
-    return hfPlaceHeaderStatsHtml(rows);
-  }
-
-  function hfHandicapLine(template, group) {
-    const g = group || {};
-    return String(template || "")
-      .replace("{wins}", String(g.wins || 0))
-      .replace("{played}", String(g.valid_played || 0))
-      .replace("{rate}", hfRateText(g.win_rate));
-  }
-
-  function hfHandicapStatsHtml(stats) {
-    const hs = stats || {};
-    const today = (hs.today_handicap != null && hs.today_handicap !== "")
-      ? hs.today_handicap
-      : "—";
-    const title = String(MSG.horseFormHandicapStatsToday || "")
-      .replace("{handicap}", String(today));
-    return '<div class="hf-handicap-stats">' +
-      "<p><strong>" + hfEsc(title) + "</strong></p>" +
-      "<p>" + hfEsc(hfHandicapLine(MSG.horseFormHandicapStatsGe, hs.ge)) + "</p>" +
-      "<p>" + hfEsc(hfHandicapLine(MSG.horseFormHandicapStatsLe, hs.le)) + "</p>" +
-      "</div>";
-  }
-
-  function hfIsShaTinVenue(venue) {
-    const v = String(venue || "").trim();
-    return v === "ST" || v === "沙田";
-  }
-
-  function hfPlaceChipsHtml(summary) {
-    const s = summary || {};
-    return '<span class="hf-stat-chips hf-section-stat-chips">' +
-      hfStatChip(MSG.horseFormStatFirst + " " + (s.first || 0), "is-first") +
-      hfStatChip(MSG.horseFormStatSecond + " " + (s.second || 0), "is-second") +
-      hfStatChip(MSG.horseFormStatThird + " " + (s.third || 0), "is-third") +
-      hfStatChip(MSG.horseFormStatFourth + " " + (s.fourth || 0), "is-fourth") +
-      hfStatChip(MSG.horseFormStatOther + " " + (s.other || 0), "") +
-      hfStatChip(MSG.horseFormStatWithdrawn + " " + (s.withdrawn || 0), "is-withdrawn") +
-      (s.unknown ? hfStatChip(MSG.horseFormStatUnknown + " " + s.unknown, "") : "") +
-      "</span>";
-  }
-
-  function hfOtherStatsBlockHtml(label, code, stats) {
-    const g = stats || {};
-    const valid = Number(g.valid_played || 0);
-    const total = Number(g.total || 0);
-    const text = String(MSG.horseFormOtherStatsLine || "{label}（{code}）有效出賽 {valid}／{total} 場")
-      .replace("{label}", String(label || ""))
-      .replace("{code}", String(code || ""))
-      .replace("{valid}", String(valid))
-      .replace("{total}", String(total));
-    return '<div class="hf-other-stats-block">' +
-      '<span class="hf-valid-highlight">' + hfEsc(text) + "</span>" +
-      hfPlaceChipsHtml(g) +
-      "</div>";
-  }
-
-  function hfOtherStatsCardHtml(otherStats) {
-    const o = otherStats || {};
-    return '<div class="hf-summary-card hf-other-stats-card">' +
-      hfOtherStatsBlockHtml(MSG.horseFormOtherStatsHv, "HV", o.hv) +
-      hfOtherStatsBlockHtml(MSG.horseFormOtherStatsSt, "ST", o.st) +
-      hfOtherStatsBlockHtml(MSG.horseFormOtherStatsAwt, "AWT", o.awt) +
-      "</div>";
-  }
-
-  function renderHorseFormPanelContent(host, state) {
-    if (!host) return;
-    if (state === "loading") {
-      host.innerHTML = '<div class="horse-form-panel"><div class="hf-state">' +
-        hfEsc(MSG.horseFormLoading) + "</div></div>";
-      return;
-    }
-    if (state && state.error) {
-      host.innerHTML = '<div class="horse-form-panel"><div class="hf-state error">' +
-        hfEsc(MSG.horseFormError) +
-        ' <button type="button" class="date-nav-btn" data-hf-retry="1">' +
-        hfEsc(MSG.horseFormRetry) + "</button></div></div>";
-      const btn = host.querySelector("[data-hf-retry]");
-      if (btn) btn.addEventListener("click", () => loadHorseForm(host, true));
-      return;
-    }
-    const data = state && state.data ? state.data : {};
-    const f = Object.assign({}, horseFormFilters, (data.filters || {}));
-    if (data.limit != null) f.limit = data.limit;
-    if (data.recent_limit != null) f.recent_limit = String(data.recent_limit);
-    const recentLimitOpts = hfRecentLimitOptions(data.recent_limit_options);
-    const name = (data.horse && data.horse.horse_name) || "";
-    const recentRows = data.recent || [];
-    const otherTitle = MSG.horseFormSummary || "其他統計資料";
-    host.innerHTML =
-      '<div class="horse-form-panel" data-horse-id="' + hfEsc((data.horse && data.horse.horse_id) || "") + '">' +
-      '<div class="hf-head"><h4 class="hf-title">' + hfEsc(MSG.horseFormTitle) +
-      (name ? " — " + hfEsc(name) : "") + "</h4>" +
-      '<span class="hf-cutoff">' + hfEsc(MSG.horseFormCutoff) + "</span>" +
-      "</div>" +
-      '<div class="hf-section"><h5 class="hf-section-title"><span>1. ' +
-      hfEsc(MSG.horseFormSameDistance) + "</span>" +
-      hfSameDistanceHeaderStatsHtml(data.same_distance) + "</h5>" +
-      hfFormTableHtml(data.same_distance, { omitVenueDistanceClass: true }) + "</div>" +
-      '<div class="hf-section"><h5 class="hf-section-title"><span>2. ' +
-      hfEsc(MSG.horseFormRecent) + "</span>" +
-      hfRecentLimitSelectHtml(f.recent_limit || "12", recentLimitOpts) +
-      hfPlaceHeaderStatsHtml(recentRows) + "</h5>" +
-      hfFormTableHtml(data.recent) + "</div>" +
-      '<div class="hf-section"><h5 class="hf-section-title">3. ' + hfEsc(otherTitle) + "</h5>" +
-      '<div class="hf-summary">' +
-      hfOtherStatsCardHtml(data.other_stats || {}) +
-      "</div></div>" +
-      "</div>";
-    host.querySelectorAll("[data-hf-key]").forEach((el) => {
-      el.addEventListener("change", () => {
-        const key = el.getAttribute("data-hf-key");
-        if (key === "recent_limit") {
-          const v = String(el.value || "12");
-          const allowed = recentLimitOpts.map(function (o) { return String(o.value); });
-          if (allowed.indexOf(v) < 0) {
-            throw new Error("invalid recent_limit");
-          }
-          horseFormFilters.recent_limit = v;
-        }
-        loadHorseForm(host, true);
-      });
-    });
-    hfBindColResize(host);
-  }
-
-  async function loadHorseForm(host, force) {
-    if (!host) return;
-    const anchor = host._hfAnchor;
-    if (!anchor || !anchor.horse_id) return;
-    const cacheKey = JSON.stringify({ a: anchor, f: horseFormFilters });
-    if (!force && horseFormCache[cacheKey]) {
-      renderHorseFormPanelContent(host, { data: horseFormCache[cacheKey] });
-      return;
-    }
-    const seq = ++horseFormFetchSeq;
-    renderHorseFormPanelContent(host, "loading");
-    const params = new URLSearchParams();
-    params.set("horse_id", anchor.horse_id);
-    params.set("race_date", anchor.race_date);
-    params.set("venue", anchor.venue || "");
-    params.set("distance", anchor.distance || "");
-    if (anchor.race_no) params.set("race_no", String(anchor.race_no));
-    if (anchor.horse_name) params.set("horse_name", anchor.horse_name);
-    if (anchor.handicap != null && String(anchor.handicap) !== "") {
-      params.set("handicap", String(anchor.handicap));
-    }
-    params.set("limit", String(horseFormFilters.limit));
-    params.set("recent_limit", String(horseFormFilters.recent_limit || "12"));
-    try {
-      const resp = await fetch("/api/racing/horse-form?" + params.toString(), {
-        headers: { Accept: "application/json" },
-      });
-      const body = await resp.json();
-      if (seq !== horseFormFetchSeq) return;
-      if (!resp.ok || !body || !body.ok) {
-        renderHorseFormPanelContent(host, { error: true });
-        return;
-      }
-      horseFormCache[cacheKey] = body.data;
-      renderHorseFormPanelContent(host, { data: body.data });
-    } catch (_e) {
-      if (seq !== horseFormFetchSeq) return;
-      renderHorseFormPanelContent(host, { error: true });
-    }
-  }
-
-  function toggleHorseForm(tr, row, btn) {
-    const key = horseFormRowKey(row);
-    const existing = tr.nextElementSibling;
-    if (existing && existing.classList.contains("horse-form-expand") && horseFormOpenKey === key) {
-      closeHorseFormPanels();
-      return;
-    }
-    closeHorseFormPanels();
-    horseFormOpenKey = key;
-    btn.classList.add("is-open");
-    btn.setAttribute("aria-expanded", "true");
-    const expand = document.createElement("tr");
-    expand.className = "horse-form-expand";
-    const td = document.createElement("td");
-    td.colSpan = tr.children.length;
-    const host = document.createElement("div");
-    host.className = "horse-form-panel-host";
-    // Prefer meeting/row racecourse code (ST/HV); backend maps to race_records Chinese.
-    const venue = (meeting && meeting.racecourse) || row.racecourse ||
-      row.racecourse_name || row.meeting_venue ||
-      (lastRaceSummary && (lastRaceSummary.racecourse || lastRaceSummary.racecourse_name || lastRaceSummary.meeting_venue)) ||
-      (meeting && meeting.racecourse_name) || "";
-    const distance = row.distance || (lastRaceSummary && lastRaceSummary.distance) || "";
-    host._hfAnchor = {
-      horse_id: row.horse_id || "",
-      race_date: (meeting && (meeting.race_date_iso || meeting.race_date)) || row.race_date || "",
-      venue: venue,
-      distance: distance,
-      race_no: selectedRaceNo != null ? String(selectedRaceNo) : (row.race_no || ""),
-      horse_name: row.horse_name || "",
-      handicap: row.handicap != null ? String(row.handicap) : "",
-    };
-    td.appendChild(host);
-    expand.appendChild(td);
-    tr.after(expand);
-    loadHorseForm(host, false);
-  }
 
   function formatDailyCell(key, value) {
-    if (value == null || value === "") return "—";
-    const text = String(value);
-    if (key === "same_distance_win_rate" || key === "same_distance_place_rate"
-        || key === "draw_win_rate" || key === "draw_place_rate"
-        || key === "weighted_win_rate" || key === "smoothed_weighted_rate"
-        || key === "attainment_rate") {
-      if (text === "—" || text === "") return "—";
-      return /%$/.test(text) ? text : text + "%";
-    }
-    return text;
+    return window.HppvRecordsHeader.formatRacingCell(key, value);
   }
 
   function appendClassDropArrows(td, row) {
@@ -893,34 +308,18 @@
     hr.appendChild(thIcon);
     if (!window.HppvRecordsHeader) throw new Error("racing daily requires HppvRecordsHeader");
     const RH = window.HppvRecordsHeader;
-    cols.forEach((c) => {
-      const th = document.createElement("th");
-      th.dataset.key = c.key;
-      th.textContent = RH.headerLabel(c, COL_LABEL);
-      const w = c.width || 100;
-      th.style.minWidth = w + "px";
-      th.style.width = w + "px";
-      hr.appendChild(th);
-    });
+    RH.appendDataColumnHeaders(hr, cols, COL_LABEL);
     thead.appendChild(hr);
-    RH.bindHeaderClicks({
+    RH.bindListCtrlHeader({
       root: thead,
-      onCycle: function (key) {
-        if (listCtrl) listCtrl.cycleHeaderSort(key);
-      },
-    });
-    RH.bindHeaderResize({
-      root: thead,
+      listCtrl: listCtrl,
       widthMin: WIDTH_MIN,
       widthMax: WIDTH_MAX,
-      onCommit: function (key, width) {
-        if (listCtrl) listCtrl.setColumnWidth(key, width);
-      },
     });
     rows.forEach((row, idx) => {
       const tr = document.createElement("tr");
       if (layoutSaved && layoutSaved.zebra_enabled && idx % 2 === 1) {
-        tr.style.background = getComputedStyle(root).getPropertyValue("--racing-layout-zebra") || "#f4f6f9";
+        tr.style.background = getComputedStyle(root).getPropertyValue("--hppv-layout-zebra") || "#f4f6f9";
       }
       const tdIcon = document.createElement("td");
       tdIcon.className = "racing-daily-icon-col";
@@ -1034,27 +433,29 @@
       if (data && data.rows && data.rows.length) renderTable(data.rows);
     },
     persistLayoutSort: async function (layout) {
-      const resp = await fetch("/api/layout/racing/racing_daily", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Accept": "application/json" },
-        body: JSON.stringify({ layout_settings: layout }),
-      });
-      const data = await resp.json();
-      if (!resp.ok || !data || !data.ok) {
-        throw new Error((data && data.error) || "save_failed");
-      }
-      layoutSaved = data.layout_settings;
-      layoutDraft = JSON.parse(JSON.stringify(layoutSaved));
-      if (Array.isArray(data.catalog)) {
-        catalog = data.catalog;
-        rebuildSortable();
-      }
-      if (dailyLayoutEditor) dailyLayoutEditor.replaceSettings(layoutSaved);
+      const Bridge = window.HppvRacingLayoutBridge;
+      const data = await Bridge.persistLayout("racing", "racing_daily", layout);
+      const st = Bridge.applyLayoutPayload(
+        {
+          layoutSaved: layoutSaved,
+          layoutDraft: layoutDraft,
+          catalog: catalog,
+          rebuildSortable: rebuildSortable,
+          layoutEditor: dailyLayoutEditor,
+        },
+        data
+      );
+      layoutSaved = st.layoutSaved;
+      layoutDraft = st.layoutDraft;
+      catalog = st.catalog;
       return layoutSaved;
     },
   });
 
-  dailyLayoutEditor = window.HppvLayoutEditor.create({
+  if (!window.HppvRacingLayoutBridge) {
+    throw new Error("racing daily requires HppvRacingLayoutBridge");
+  }
+  dailyLayoutEditor = window.HppvLayoutEditor.create(Object.assign({
     ids: {
       mode: "racing-daily-layout-mode",
       openBtn: "racing-daily-open-layout",
@@ -1063,21 +464,13 @@
       colsBody: "racing-daily-layout-cols-body",
       zebraColor: "racing-daily-layout-zebra-color",
       zebraEnable: "racing-daily-layout-zebra-enable",
+      fontFamily: "racing-daily-layout-font-family",
+      fontSize: "racing-daily-layout-font-size",
       status: "racing-daily-layout-status",
       toast: "racing-daily-layout-toast",
       listMode: "racing-daily-list-mode",
     },
-    messages: {
-      sortEmpty: MSG.layoutSortEmpty,
-      sortAsc: MSG.layoutSortAsc,
-      sortDesc: MSG.layoutSortDesc,
-      sortUnsupported: MSG.sortUnsupported,
-      moveUp: MSG.layoutMoveUp,
-      moveDown: MSG.layoutMoveDown,
-      widthInvalid: MSG.layoutWidthInvalid,
-      saveOk: MSG.layoutSaved,
-      saveFail: MSG.layoutSaveFailed,
-    },
+    messages: window.HppvRacingLayoutBridge.editorMessagesFromMsg(MSG),
     colLabels: COL_LABEL,
     colDescs: COL_DESC,
     sortableMap: SORTABLE,
@@ -1096,27 +489,28 @@
       }
     },
     save: async function (draft) {
-      const resp = await fetch("/api/layout/racing/racing_daily", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Accept": "application/json" },
-        body: JSON.stringify({ layout_settings: draft }),
-      });
-      const data = await resp.json();
-      if (!resp.ok || !data || !data.ok) {
-        throw new Error((data && data.error) || "save_failed");
-      }
-      layoutSaved = data.layout_settings;
-      layoutDraft = JSON.parse(JSON.stringify(layoutSaved));
-      if (Array.isArray(data.catalog)) {
-        catalog = data.catalog;
-        rebuildSortable();
-      }
+      const Bridge = window.HppvRacingLayoutBridge;
+      const data = await Bridge.persistLayout("racing", "racing_daily", draft);
+      const st = Bridge.applyLayoutPayload(
+        {
+          layoutSaved: layoutSaved,
+          layoutDraft: layoutDraft,
+          catalog: catalog,
+          rebuildSortable: rebuildSortable,
+        },
+        data
+      );
+      layoutSaved = st.layoutSaved;
+      layoutDraft = st.layoutDraft;
+      catalog = st.catalog;
       return layoutSaved;
     },
     onAfterSave: async function () {
       await listCtrl.load();
     },
-  });
+  }, window.HppvRacingLayoutBridge.typographyEditorFields({
+    initialTypography: {{ list_typography|tojson }},
+  })));
   window.__racingDailySetLayoutMode = function (on) {
     if (on) {
       layoutDraft = JSON.parse(JSON.stringify(layoutSaved));
@@ -1127,14 +521,24 @@
 
   window.__racingEnsureDailyLoaded = async function ensureDailyLoaded() {
     if (!catalog.length) {
-      const resp = await fetch("/api/layout/racing/racing_daily");
-      const data = await resp.json();
-      if (resp.ok && data && data.ok) {
-        layoutSaved = data.layout_settings;
-        layoutDraft = JSON.parse(JSON.stringify(layoutSaved));
-        catalog = data.catalog || [];
-        rebuildSortable();
-        dailyLayoutEditor.replaceSettings(layoutSaved);
+      const Bridge = window.HppvRacingLayoutBridge;
+      try {
+        const data = await Bridge.fetchLayout("racing", "racing_daily");
+        const st = Bridge.applyLayoutPayload(
+          {
+            layoutSaved: layoutSaved,
+            layoutDraft: layoutDraft,
+            catalog: catalog,
+            rebuildSortable: rebuildSortable,
+            layoutEditor: dailyLayoutEditor,
+          },
+          data
+        );
+        layoutSaved = st.layoutSaved;
+        layoutDraft = st.layoutDraft;
+        catalog = st.catalog;
+      } catch (_e) {
+        /* keep in-memory defaults */
       }
     }
     if (!loaded) {

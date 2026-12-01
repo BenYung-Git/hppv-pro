@@ -251,11 +251,101 @@
     return n;
   }
 
+  /** Strip % from header text (product rule: rate headers never show %). */
+  function stripHeaderPercent(text) {
+    return String(text == null ? "" : text)
+      .replace(/\s*%/g, "")
+      .replace(/%/g, "")
+      .trim();
+  }
+
   function headerLabel(col, labels) {
     const key = col && col.key;
     const map = labels || {};
-    const base = (key && map[key]) || key || "";
+    const base = stripHeaderPercent((key && map[key]) || key || "");
     return base + sortArrowSuffix(col && col.sort);
+  }
+
+  const RACING_RATE_KEYS = {
+    weighted_win_rate: true,
+    smoothed_weighted_rate: true,
+    same_distance_win_rate: true,
+    same_distance_place_rate: true,
+    draw_win_rate: true,
+    draw_place_rate: true,
+    attainment_rate: true,
+    win_pct: true,
+    quinella_pct: true,
+    place_pct: true,
+    top4_pct: true,
+  };
+
+  /** Shared racing cell text: empty → —; rate cols never append/keep trailing %. */
+  function formatRacingCell(key, value) {
+    if (value == null || value === "") return "—";
+    let text = String(value);
+    if (text === "—") return "—";
+    if (RACING_RATE_KEYS[key]) {
+      text = text.replace(/\s*%$/g, "").replace(/%$/g, "");
+    }
+    return text;
+  }
+
+  /**
+   * Append data-column <th> cells (dataset.key + label + width).
+   * Does not create the leading icon/spacer column — caller owns that.
+   */
+  function appendDataColumnHeaders(tr, columns, labels) {
+    if (!tr) return 0;
+    const cols = columns || [];
+    const map = labels || {};
+    let n = 0;
+    cols.forEach(function (c) {
+      if (!c || !c.key) return;
+      const th = document.createElement("th");
+      th.dataset.key = c.key;
+      th.textContent = headerLabel(c, map);
+      const w = c.width || 100;
+      th.style.minWidth = w + "px";
+      th.style.width = w + "px";
+      tr.appendChild(th);
+      n += 1;
+    });
+    return n;
+  }
+
+  /**
+   * Unified RecordsShell list header interactions:
+   * click → listCtrl.cycleHeaderSort; resize → listCtrl.setColumnWidth (auto-persist).
+   */
+  function bindListCtrlHeader(opts) {
+    opts = opts || {};
+    const root = opts.root;
+    const listCtrl = opts.listCtrl;
+    if (!root) return 0;
+    const clicks = bindHeaderClicks({
+      root: root,
+      onCycle: function (key) {
+        if (listCtrl) listCtrl.cycleHeaderSort(key);
+      },
+    });
+    const resizes = bindHeaderResize({
+      root: root,
+      widthMin: opts.widthMin,
+      widthMax: opts.widthMax,
+      onDrag: function (key, width, th) {
+        if (typeof opts.onWidthDrag === "function") {
+          opts.onWidthDrag(key, width, th);
+        }
+      },
+      onCommit: function (key, width) {
+        if (listCtrl) listCtrl.setColumnWidth(key, width);
+        if (typeof opts.onWidthCommit === "function") {
+          opts.onWidthCommit(key, width);
+        }
+      },
+    });
+    return clicks + resizes;
   }
 
   global.HppvRecordsHeader = {
@@ -268,6 +358,10 @@
     applyWidthToColumnCells: applyWidthToColumnCells,
     bindHeaderClicks: bindHeaderClicks,
     bindHeaderResize: bindHeaderResize,
+    appendDataColumnHeaders: appendDataColumnHeaders,
+    bindListCtrlHeader: bindListCtrlHeader,
     headerLabel: headerLabel,
+    stripHeaderPercent: stripHeaderPercent,
+    formatRacingCell: formatRacingCell,
   };
 })(window);

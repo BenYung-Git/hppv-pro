@@ -1,0 +1,62 @@
+{# Shared export dialog shell. Path browse is optional (soccer-style). #}
+{% macro export_dialog(
+  id_prefix,
+  title,
+  file_type_label,
+  filename_label,
+  confirm_label,
+  cancel_label,
+  default_filename,
+  show_path=false,
+  path_label='',
+  path_hint='',
+  browse_label='',
+  csv_note='',
+  leave_label='',
+  overlay_class='export-overlay',
+  dialog_class='export-dialog'
+) -%}
+{% set oid = id_prefix ~ '-export-overlay' %}
+{% set did = id_prefix ~ '-export-dialog' %}
+{% set tid = id_prefix ~ '-export-title' %}
+{% set type_id = id_prefix ~ '-export-type' %}
+{% set fn_id = id_prefix ~ '-export-filename' %}
+{% set conf_id = id_prefix ~ '-export-confirm' %}
+{% set cancel_id = id_prefix ~ '-export-cancel' %}
+{% set status_id = id_prefix ~ '-export-status' %}
+<div class="{{ overlay_class }}" id="{{ oid }}" hidden>
+  <div class="{{ dialog_class }}" role="dialog" aria-modal="true" aria-labelledby="{{ tid }}" id="{{ did }}">
+    <h3 id="{{ tid }}">{{ title }}</h3>
+    {% if show_path %}
+    <div class="row path-row">
+      <label for="{{ id_prefix }}-export-path">{{ path_label }}</label>
+      <input type="text" id="{{ id_prefix }}-export-path" readonly>
+      <button type="button" class="icon-btn" id="{{ id_prefix }}-export-browse">{{ browse_label }}</button>
+    </div>
+    {% if path_hint %}<p class="muted path-hint">{{ path_hint }}</p>{% endif %}
+    {% endif %}
+    <div class="row">
+      <label for="{{ type_id }}">{{ file_type_label }}</label>
+      <select id="{{ type_id }}">
+        <option value="xlsx">XLSX</option>
+        <option value="csv">CSV</option>
+        <option value="pdf">PDF</option>
+        <option value="jpeg">JPEG</option>
+      </select>
+    </div>
+    <div class="row">
+      <label for="{{ fn_id }}">{{ filename_label }}</label>
+      <input id="{{ fn_id }}" type="text" value="{{ default_filename }}">
+    </div>
+    {% if csv_note %}<p class="muted export-note" hidden data-export-csv-note>{{ csv_note }}</p>{% endif %}
+    <div class="row">
+      {% if leave_label %}
+      <button type="button" class="icon-btn" id="{{ id_prefix }}-export-leave">{{ leave_label }}</button>
+      {% endif %}
+      <button type="button" class="icon-btn" id="{{ conf_id }}">{{ confirm_label }}</button>
+      <button type="button" class="icon-btn" id="{{ cancel_id }}">{{ cancel_label }}</button>
+    </div>
+    <p class="muted" id="{{ status_id }}"></p>
+  </div>
+</div>
+{%- endmacro %}
